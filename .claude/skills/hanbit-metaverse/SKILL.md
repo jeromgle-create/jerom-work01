@@ -62,6 +62,18 @@ it proves every room is still reachable.
 (stairs and portals are generated). A new building also needs a campus door in `CAMPUS_DOORS` and a
 building mesh + collider in `School.tsx`. Mark ground floors `exit: true`.
 
+**Museum (국립중앙박물관 가상 전시관)** — floor `M1` in `RAW_FLOORS` (building `MUSEUM_NAME`, no stairs:
+`pads()` returns null), reached from the park through `ZONE_DOORS` (a door in another zone, world
+coords; `PORTALS` uses `door.from`). Galleries are rooms of kind `gallery` (builder in Interior.tsx:
+wall panels, title, solid pedestals + name labels from `src/museum/exhibits.ts`); `inMuseum(k)` swaps the
+school furnishings of `hall` / `entrance` for museum ones. `src/museum/Museum.tsx`: `MuseumExhibits`
+(the real 3D scans in `public/models/museum/*.glb`, real size, glass cases, two-sided materials),
+`MuseumInfo` (card for the nearest artifact within 2.6 m + an OrbitControls close-up canvas; phones
+get a pill first). Camera `CAMERA.museum` (closer). Data: museum.go.kr 3D 데이터 (공공누리 1유형) —
+convert with `scripts/museum3d/` (needs host www.museum.go.kr); check each file's inner number against
+the 소장품번호 (one file held a different object) and skip archives with only PLY/STL (no colour).
+To add an artifact: convert, copy the GLB, add an entry (facts from its collection page) to a gallery.
+
 **Round-trip rides** — `PARK_RIDES` entries with `loop: true` (and `b` = `a`): one station, one
 portal (`ab` only; the server turns `ba` into `ab`), you land back at the stop. `RIDES` entries add
 `parked: true` (RideVehicles always shows one vehicle waiting at the stop when none is boarding) and
@@ -133,7 +145,7 @@ bash tests/run-all.sh stairs rides    # sim + bots + chosen e2e sections
 MV_URL=https://jerom-world.onrender.com node tests/live.mjs   # against production (no teleport there)
 ```
 
-`tests/e2e.mjs` sections: `sync stairs rides click pan zoom map voice cafe viewpad loops joystick`. Also look at screenshots
+`tests/e2e.mjs` sections: `sync stairs rides click pan zoom map voice cafe viewpad loops joystick museum`. Also look at screenshots
 (Playwright `page.screenshot`, phone emulation with `devices['iPhone 13']`) for visual changes —
 layout bugs (overlapping HUD, labels, occlusion) only show up visually.
 

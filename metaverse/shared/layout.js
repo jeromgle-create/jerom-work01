@@ -6,14 +6,15 @@
 // every building floor is its own zone far to the east, so distance alone keeps zones apart.
 
 export const SCHOOL_NAME = "한빛초등학교";
+export const MUSEUM_NAME = "국립중앙박물관";
 
 // ---------- room kinds and default widths ----------
-/** @typedef {"classroom"|"care"|"kinder"|"office"|"storage"|"counsel"|"meeting"|"principal"|"staff"|"health"|"gym"|"dance"|"safety"|"cafeteria"|"science"|"music"|"orchestra"|"art"|"cooking"|"library"|"computer"|"theater"|"broadcast"|"lounge"|"shower"|"stands"|"sleep"|"hall"|"entrance"|"wc"|"stairs"|"void"} RoomKind */
+/** @typedef {"classroom"|"care"|"kinder"|"office"|"storage"|"counsel"|"meeting"|"principal"|"staff"|"health"|"gym"|"dance"|"safety"|"cafeteria"|"science"|"music"|"orchestra"|"art"|"cooking"|"library"|"computer"|"theater"|"broadcast"|"lounge"|"shower"|"stands"|"sleep"|"hall"|"entrance"|"wc"|"stairs"|"void"|"gallery"} RoomKind */
 const DEFAULT_W = {
   classroom: 9, care: 9, kinder: 9, office: 6, storage: 6, counsel: 6, meeting: 9, principal: 9, staff: 14,
   health: 9, gym: 12, dance: 9, safety: 18, cafeteria: 18, science: 12, music: 12, orchestra: 12, art: 12,
   cooking: 12, library: 18, computer: 12, theater: 14, broadcast: 6, lounge: 6, shower: 5, stands: 20,
-  sleep: 9, hall: 10, entrance: 9, wc: 5, stairs: 7, void: 0,
+  sleep: 9, hall: 10, entrance: 9, wc: 5, stairs: 7, void: 0, gallery: 16,
 };
 /** Kinds without a corridor wall: they read as part of the corridor (also for chat/voice rooms). */
 export const OPEN_KINDS = new Set(["hall", "stairs", "entrance"]);
@@ -52,6 +53,11 @@ const RAW_FLOORS = [
   { id: "E5", building: "본관", level: 5,
     north: [R("미술실", "art"), R("음악실", "music"), R("화장실", "wc"), STAIRS],
     south: [R("악기 보관실", "storage"), R("창고", "storage")] },
+  // 국립중앙박물관 (a simplified take: four representative galleries off the "역사의 길" hall; real
+  // 3D scans of their representative artifacts, see src/museum/exhibits.ts). Entered from the park.
+  { id: "M1", building: MUSEUM_NAME, level: 1, exit: true,
+    north: [R("선사·고대관", "gallery", 18), R("사유의 방", "gallery", 14), R("청자실", "gallery", 16), R("분청사기·백자실", "gallery", 14)],
+    south: [R("역사의 길 (서)", "hall", 25), R("입구 · 안내", "entrance", 12), R("역사의 길 (동)", "hall", 25)] },
 ];
 
 export const ROOM_D = 9; // room depth
@@ -116,6 +122,10 @@ export const CAMPUS_DOORS = [
   { floor: "N1", label: "북관 입구", mat: { minX: -17.6, maxX: -14.4, minZ: -18.6, maxZ: -17.9 }, out: { x: -16, z: -16.6, ry: 0 } },
   { floor: "S1", label: "남관 입구", mat: { minX: -15.6, maxX: -12.4, minZ: -1.6, maxZ: -0.9 }, out: { x: -14, z: 0.4, ry: 0 } },
   { floor: "E1", label: "본관 현관", mat: { minX: 10.4, maxX: 13.6, minZ: 24.9, maxZ: 25.6 }, out: { x: 12, z: 27, ry: 0 } },
+];
+/** Doors in other zones (world coordinates): the museum is reached from the park's entrance plaza. */
+export const ZONE_DOORS = [
+  { floor: "M1", from: "park", label: "국립중앙박물관 가는 길", mat: { minX: 2400 - 10.2, maxX: 2400 - 6.8, minZ: 56.6, maxZ: 58.2 }, out: { x: 2400 - 8.5, z: 55, ry: Math.PI } },
 ];
 // ---------- park next to the school (separate zone) ----------
 // A simplified take on 서울대공원: entrance plaza with the elephant-train stop (south), lake with
@@ -381,6 +391,7 @@ export const PORTALS = (() => {
   const out = [];
   const pads = (f) => {
     const s = f.stairs;
+    if (!s) return null; // one-storey building (museum): no stairs
     const mid = (s.minX + s.maxX) / 2;
     const z1 = s.maxZ - 0.3;
     return {
@@ -393,13 +404,13 @@ export const PORTALS = (() => {
     const p = pads(f);
     const up = FLOORS.find((g) => g.building === f.building && g.level === f.level + 1);
     const down = FLOORS.find((g) => g.building === f.building && g.level === f.level - 1);
-    if (up) out.push({ from: f.id, ...p.up, to: { ...pads(up).landing, ry: 0 }, label: `▲ ${up.level}층`, kind: "up" });
-    if (down) out.push({ from: f.id, ...p.down, to: { ...pads(down).landing, ry: 0 }, label: `▼ ${down.level}층`, kind: "down" });
+    if (up && p) out.push({ from: f.id, ...p.up, to: { ...pads(up).landing, ry: 0 }, label: `▲ ${up.level}층`, kind: "up" });
+    if (down && p) out.push({ from: f.id, ...p.down, to: { ...pads(down).landing, ry: 0 }, label: `▼ ${down.level}층`, kind: "down" });
     if (f.exit) {
-      const door = CAMPUS_DOORS.find((d) => d.floor === f.id);
+      const door = CAMPUS_DOORS.find((d) => d.floor === f.id) ?? ZONE_DOORS.find((d) => d.floor === f.id);
       const ex = exitDoor(f);
       out.push({ from: f.id, minX: f.cx + ex.minX, maxX: f.cx + ex.maxX, minZ: f.cz + f.maxZ - 0.9, maxZ: f.cz + f.maxZ + 0.5, to: door.out, label: "나가기", kind: "exit" });
-      out.push({ from: "outdoor", ...door.mat, to: { x: f.cx + (ex.minX + ex.maxX) / 2, z: f.cz + f.maxZ - 2.6, ry: Math.PI }, label: door.label, kind: "enter" });
+      out.push({ from: door.from ?? "outdoor", ...door.mat, to: { x: f.cx + (ex.minX + ex.maxX) / 2, z: f.cz + f.maxZ - 2.6, ry: Math.PI }, label: door.label, kind: "enter" });
     }
   }
   // school gate <-> park entrance

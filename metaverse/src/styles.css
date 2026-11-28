@@ -306,3 +306,25 @@ button, input { font: inherit; color: inherit; }
   .viewpad, .vp-toggle { top: 56px; }
   .viewpad { width: 140px; }
 }
+
+/* Museum: card for the artifact you stand next to (left, above the chat) */
+.museum-card {
+  position: absolute; left: 12px; bottom: 64px; z-index: 21; width: min(340px, calc(100vw - 24px)); max-height: 42vh; overflow: auto;
+  padding: 12px 14px; border-radius: 14px; background: var(--panel); border: 1px solid var(--border); backdrop-filter: blur(6px);
+}
+.museum-card h3 { margin: 0 0 4px; font-size: 1rem; }
+.museum-facts { margin: 0 0 6px; font-size: 0.82rem; color: var(--muted); }
+.museum-text { margin: 0 0 6px; font-size: 0.85rem; line-height: 1.45; }
+.museum-src { margin: 0; font-size: 0.72rem; color: var(--muted); }
+.museum-src a { color: var(--accent); }
+.museum-view { position: relative; height: 190px; margin: -4px -6px 8px; border-radius: 10px; overflow: hidden; background: radial-gradient(circle at 50% 40%, #4b4540, #1d1a17); touch-action: none; }
+.museum-view canvas { display: block; }
+.museum-hint { position: absolute; left: 8px; bottom: 6px; font-size: 0.7rem; color: rgba(255, 255, 255, 0.7); pointer-events: none; }
+@media (pointer: coarse) { .museum-view { height: 150px; } .museum-card { max-height: 48vh; } }
+.museum-pill {
+  position: absolute; left: 50%; transform: translateX(-50%); top: 182px; z-index: 21; max-width: calc(100vw - 24px);
+  padding: 8px 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--panel); font-weight: 700;
+  font-size: 0.85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
+}
+.museum-card.phone { left: 12px; right: 12px; width: auto; top: 110px; bottom: auto; max-height: 64vh; }
+.museum-close { position: absolute; right: 8px; top: 8px; z-index: 2; border: 0; border-radius: 999px; width: 30px; height: 30px; background: rgba(0, 0, 0, 0.45); color: #fff; cursor: pointer; }
