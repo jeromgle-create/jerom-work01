@@ -9,7 +9,7 @@ import { Box, BoxInstances, ImageSign, Sign, box, circle, pushOut, type Collider
 import { materials, worldMapped } from "./look";
 import { Forest, HILL } from "./School";
 import { PARK, PARK_EXIT_MAT, PARK_RIDES } from "./zones";
-import { LIFT_LEFT, LIFT_LEN, LIFT_LINE, RIDES, carGap, liftCableY, ridePose } from "../shared/layout.js";
+import { ZONE_DOORS, LIFT_LEFT, LIFT_LEN, LIFT_LINE, RIDES, carGap, liftCableY, ridePose } from "../shared/layout.js";
 import type { RideState } from "./net";
 import { rides, serverNow } from "./net";
 import Cafe, { CAFE_COLLIDERS } from "./Cafe";
@@ -658,6 +658,8 @@ function Grounds({ dark }: { dark: boolean }) {
         out.push({ p: [(m[0] + m[1]) / 2, y, (m[2] + m[3]) / 2], s: [m[1] - m[0], 0.02, m[3] - m[2]], c: "#e09f3e" });
     }
     mat(PARK_EXIT_MAT as [number, number, number, number], "#3bb273");
+    // doors to other places (the museum), park-local
+    for (const d of ZONE_DOORS.filter((q) => q.from === "park")) mat([d.mat.minX - PARK.cx, d.mat.maxX - PARK.cx, d.mat.minZ, d.mat.maxZ], "#3bb273");
     return Object.assign(out, { blooms });
   }, [dark]);
   // surfaces by colour: paving, pen ground, fences, hedges / beds, the rest plain
@@ -743,6 +745,7 @@ function Signs() {
       <ImageSign url="/signs/park.webp" p={[0, 4.6, 46.52]} size={[10.5, 1.4]} fallback={{ p: [0, 4.6, 46.52], size: [9, 0.7], text: PARK.name, bg: "#2a9d8f", fg: "#ffffff" }} />
       {s([-11, 1.6, 53.25], "매표소", "#ffffff", "#2a9d8f", 2)}
       {s([0, 1.6, 59.4], "▼ 한빛초등학교로 돌아가기", "#3bb273", "#ffffff", 4.6)}
+      {s([-8.5, 1.8, 58.6], "▲ 국립중앙박물관 가는 길", "#2f3e46", "#ffffff", 4.2)}
       {s([12, 2.4, 53.2], "코끼리열차 타기 → 동물원 (8초 안에 친구도 함께)", "#e09f3e", "#ffffff", 6.4)}
       {s([40, 2.4, -12.3], "코끼리열차 타기 → 정문 (8초 안에 친구도 함께)", "#e09f3e", "#ffffff", 6.2)}
       {s([-14, 5.6, 37.4], "스카이리프트 타기 → 동물원 정상 (2인승)", "#457b9d", "#ffffff", 5.6)}

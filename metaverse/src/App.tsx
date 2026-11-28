@@ -12,6 +12,7 @@ import Joystick from "./Joystick";
 import { VoiceChat } from "./voice";
 import Minimap from "./Minimap";
 import ViewPad from "./ViewPad";
+import { MuseumInfo } from "./museum/Museum";
 
 type JoinAck = { ok: true; selfId: string; now: number; wallet?: number; players: Player[] } | { ok: false; error: string };
 type Bubble = { text: string; until: number };
@@ -513,6 +514,7 @@ export default function App() {
         )}
       </div>
       <ViewPad />
+      <MuseumInfo />
       <div className="hud-top">
         <span className={connected ? "dot ok" : "dot"} />
         {connected ? `접속자 ${list.length}명` : "재연결 중…"}

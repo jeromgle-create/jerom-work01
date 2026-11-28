@@ -9,6 +9,7 @@ import Interior, { resolveInterior } from "./Interior";
 import Park, { RideVehicles, resolvePark } from "./Park";
 import { CAFE_SEATS, PARK, RIDES, inCafeRoom, ZONE_RECTS, cafeStandSpot, seatEndU, seatPose } from "../shared/layout.js";
 import { CAFE_SEAT_Y, guestArm } from "./Cafe";
+import { MUSEUM_FLOOR } from "./museum/Museum";
 import { portalAt, zoneAt, type ZoneId } from "./zones";
 import Human from "./Human";
 import { Atmosphere, Sun } from "./Atmosphere";
@@ -21,11 +22,13 @@ const CAMERA = {
   outdoor: { offset: new THREE.Vector3(0, 10, 15), ahead: 5, lookY: 1.5 },
   courtyard: { offset: new THREE.Vector3(0, 17, 5.5), ahead: 0.5, lookY: 0.5 },
   indoor: { offset: new THREE.Vector3(0, 13, 8), ahead: 1, lookY: 0.5 },
+  // museum galleries: closer and lower, artifacts are real size (a 30 cm vase must read on a phone)
+  museum: { offset: new THREE.Vector3(0, 5.2, 5.6), ahead: 1.2, lookY: 0.9 },
 };
 const COURTYARD_Z = -8.6;
 // In the park cafe's room the steeper indoor view looks over the (hidden) south wall.
 const camFor = (zone: ZoneId, z = 0, x = 0) =>
-  zone === "park" ? (inCafeRoom(x, z) ? CAMERA.indoor : CAMERA.outdoor) : zone !== "outdoor" ? CAMERA.indoor : z < COURTYARD_Z ? CAMERA.courtyard : CAMERA.outdoor;
+  zone === "park" ? (inCafeRoom(x, z) ? CAMERA.indoor : CAMERA.outdoor) : zone === MUSEUM_FLOOR ? CAMERA.museum : zone !== "outdoor" ? CAMERA.indoor : z < COURTYARD_Z ? CAMERA.courtyard : CAMERA.outdoor;
 
 /** The camera offset turned by the view pad / user: around the player (yaw) and up / down (pitch). */
 const orbitOut = new THREE.Vector3();

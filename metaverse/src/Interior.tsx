@@ -4,8 +4,11 @@ import { useMemo } from "react";
 import * as THREE from "three";
 import { BoxInstances, ImageSign, Sign, pushOut, type Collider, type V3 } from "./parts";
 import { ROOM_PLATES } from "./roomPlates";
+import { galleryOf } from "./museum/exhibits";
+import { MUSEUM_FLOOR, MuseumExhibits } from "./museum/Museum";
 import { materials, worldMapped } from "./look";
 import { CORRIDOR_HALF, FLOOR_BY_ID, OPEN_KINDS, PORTALS, ROOM_D, SCHOOL_NAME, exitDoor, type Floor, type Room } from "./zones";
+import { MUSEUM_NAME } from "../shared/layout.js";
 
 const WALL_H = 2.4;
 const LOW_WALL_H = 1;
@@ -136,7 +139,26 @@ function plant(k: RoomKit, x: number, z: number) {
   k.box(x, 0.8, z, 0.7, 0.6, 0.7, "#3f9b5a");
 }
 
+const inMuseum = (k: RoomKit) => k.room.key.startsWith(`${MUSEUM_FLOOR}:`);
 const BUILDERS: Partial<Record<Room["kind"], (k: RoomKit) => void>> = {
+  // Museum gallery: wall panels, a title on the back wall, a pedestal (solid) and a name label for
+  // each artifact. The 3D scans themselves are drawn by MuseumExhibits (src/museum/Museum.tsx).
+  gallery(k) {
+    const g = galleryOf(k.room.name);
+    if (!g) return;
+    k.floor(g.floor);
+    k.box(0, 1.15, -k.d / 2 + 0.06, k.w - 0.2, 2.3, 0.04, g.wall);
+    for (const s of [-1, 1] as const) k.box(s * (k.w / 2 - 0.06), 1.15, -1.1, 0.04, 2.3, k.d - 2.8, g.wall);
+    const ink = g.dark ? "#e9dcc0" : "#3a3a3a";
+    k.sign(0, 1.95, -k.d / 2 + 0.1, Math.min(5, k.w - 4), 0.55, g.title, g.wall, ink);
+    k.sign(0, 1.55, -k.d / 2 + 0.1, Math.min(4.4, k.w - 4), 0.26, g.subtitle, g.wall, ink);
+    if (g.dark) k.box(0, 0.03, -1.2, 7, 0.06, 2.8, "#4a4239"); // low dais under the two statues
+    for (const e of g.exhibits) {
+      const w = e.glass ? 0.7 : e.base < 0.5 ? 1.2 : 0.9;
+      k.box(e.x, e.base / 2, e.z, w, e.base, w, g.dark ? "#1f1b18" : "#f4f1ea", true);
+      k.sign(e.x, Math.min(0.32, e.base * 0.6), e.z + w / 2 + 0.006, Math.min(1.1, w + 0.2), 0.2, e.name, g.dark ? "#1f1b18" : "#ffffff", g.dark ? "#e9dcc0" : "#333333");
+    }
+  },
   classroom(k) {
     k.floor(WOOD);
     k.board(k.room.name);
@@ -425,6 +447,14 @@ const BUILDERS: Partial<Record<Room["kind"], (k: RoomKit) => void>> = {
     });
   },
   hall(k) {
+    if (inMuseum(k)) {
+      // 역사의 길: a long bright hall with benches; signs point to the galleries
+      k.floor("#e6e0d4");
+      for (const x of [-6, 6]) k.box(x, 0.22, 1.2, 2.4, 0.44, 0.5, "#8d6346", true);
+      plant(k, 0, 3.6);
+      k.sign(0, 2.1, -k.d / 2 + 0.6, 4.4, 0.45, "역사의 길 · 전시실은 북쪽(위)으로", "#2f3e46", "#ffffff");
+      return;
+    }
     k.floor("#d9d2c3");
     plant(k, -k.w / 2 + 0.6, -k.d / 2 + 0.6);
     plant(k, k.w / 2 - 0.6, -k.d / 2 + 0.6);
@@ -433,6 +463,14 @@ const BUILDERS: Partial<Record<Room["kind"], (k: RoomKit) => void>> = {
     k.sign(0, 2.3, -k.d / 2 + 0.6, 2.6, 0.4, "중앙홀", "#2f5f9e", "#ffffff");
   },
   entrance(k) {
+    if (inMuseum(k)) {
+      k.floor("#e6e0d4");
+      k.box(0, 0.5, -0.6, 3.2, 1, 0.8, "#f4f1ea", true); // information desk
+      k.sign(0, 2.25, -k.d / 2 + 0.6, 6.4, 0.55, `${MUSEUM_NAME} · 가상 전시관`, "#2f3e46", "#ffffff");
+      k.sign(0, 1.7, -k.d / 2 + 0.6, 7.6, 0.3, "실제 박물관을 모티브로 단순화해 재구성 · 유물은 실제 3D 스캔", "#f4f1ea", "#2f3e46");
+      k.sign(0, 0.55, -0.19, 3.1, 0.24, "자료 출처: 국립중앙박물관 · 공공누리 제1유형", "#f4f1ea", "#555555");
+      return;
+    }
     k.floor("#d9d2c3");
     for (const s of [-1, 1] as const) {
       const x = s * (k.w / 2 - 0.4);
@@ -516,7 +554,7 @@ function buildFloor(f: Floor): Built & { segs: Seg[] } {
     const signZ = p.kind === "exit" ? f.maxZ - 0.25 : z0 - 0.1;
     out.signs.push({ p: [(x0 + x1) / 2, p.kind === "exit" ? WALL_H + 0.35 : 2.2, signZ], size: [2.4, 0.5], text: p.kind === "exit" ? "▼ 나가기 (운동장)" : p.label, bg: color, fg: "#ffffff" });
   }
-  out.signs.push({ p: [f.minX + 4, WALL_H + 0.35, -CORRIDOR_HALF + 0.18], size: [3.4, 0.5], text: `${SCHOOL_NAME} ${f.label}`, bg: "#2f5f9e", fg: "#ffffff" });
+  out.signs.push({ p: [f.minX + 4, WALL_H + 0.35, -CORRIDOR_HALF + 0.18], size: [3.4, 0.5], text: f.id === MUSEUM_FLOOR ? f.label : `${SCHOOL_NAME} ${f.label}`, bg: f.id === MUSEUM_FLOOR ? "#2f3e46" : "#2f5f9e", fg: "#ffffff" });
   const segs = floorWalls(f);
   out.solids.push(...segs.map((s): Collider => ({ kind: "box", minX: s.minX, maxX: s.maxX, minZ: s.minZ, maxZ: s.maxZ })));
   return { ...out, segs };
@@ -612,6 +650,7 @@ export default function Interior({ zone, dark }: { zone: string; dark: boolean }
       <mesh rotation-x={-Math.PI / 2} position={[0, 0, (f.minZ + f.maxZ) / 2]} receiveShadow material={M.terrazzo}>
         <planeGeometry args={[f.maxX - f.minX, f.maxZ - f.minZ]} />
       </mesh>
+      {zone === MUSEUM_FLOOR && <MuseumExhibits />}
       <BoxInstances items={groups.plain} material={M.plain} />
       <BoxInstances items={groups.grain} material={M.grain} />
       <BoxInstances items={groups.planks} material={M.planks} shadow={false} />

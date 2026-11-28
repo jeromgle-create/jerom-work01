@@ -6,7 +6,7 @@ import { remoteTargets, selfPos } from "./net";
 import { CAMPUS_DOORS, FLOOR_BY_ID, FLOORS, OUTDOOR, PARK, PARK_GATE_MAT, PORTALS, SCHOOL_NAME, zoneAt, type Floor } from "./zones";
 import { CONNECTOR, FIELD, GATE, GYM, KINDER, MAIN, NORTH_WING, PODIUM, SOUTH_WING, STANDS_E, STANDS_N } from "./School";
 import { FOUNTAIN, GREENHOUSE, LAKE, LOOP, PENS, TENTS } from "./Park";
-import { LIFT_LINE } from "../shared/layout.js";
+import { LIFT_LINE, MUSEUM_NAME } from "../shared/layout.js";
 import type { Player } from "./types";
 
 type Bounds = { minX: number; maxX: number; minZ: number; maxZ: number };
@@ -145,6 +145,7 @@ function drawPark(c: Ctx, t: Tx, big: boolean) {
   label(c, t, P - 50, 40, "캠핑장", f);
   label(c, t, P + 48, 41, "잔디광장", f);
   label(c, t, P, 52, "정문", f);
+  label(c, t, P - 8.5, 60.5, "박물관", big ? 11 : 7);
   if (big) for (const pen of PENS) label(c, t, P + (pen.rect[0] + pen.rect[1]) / 2, (pen.rect[2] + pen.rect[3]) / 2, pen.name, 10);
 }
 
@@ -234,7 +235,7 @@ export default function Minimap({ players, selfId }: { players: Record<string, P
   }, [open]);
 
   const shown = pick ?? here;
-  const buildings = ["북관", "남관", "본관"];
+  const buildings = ["북관", "남관", "본관", MUSEUM_NAME];
   return (
     <>
       <button type="button" className="minimap" onClick={() => setOpen(true)} aria-label="전체 지도 열기">

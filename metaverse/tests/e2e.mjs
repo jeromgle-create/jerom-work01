@@ -1,7 +1,7 @@
 // Browser end-to-end checks with Playwright (software WebGL). Needs a running server.
 //   MV_URL=http://localhost:4100 node tests/e2e.mjs            # all sections
 //   node tests/e2e.mjs stairs rides                             # only some
-// Sections: sync, stairs, rides, click, pan, zoom, map, voice, cafe, viewpad, loops, joystick
+// Sections: sync, stairs, rides, click, pan, zoom, map, voice, cafe, viewpad, loops, joystick, museum
 // Note: software rendering runs at a few fps, so walking is slow; timeouts are generous.
 import * as L from "../shared/layout.js";
 import { check, done, join, launch, order, pan, place, pos, rides, round, selfId, teleport, touch, walkUntil, zoom } from "./lib.mjs";
@@ -343,6 +343,34 @@ if (on("joystick")) {
   await t.tap(200, vh - 120); // a quick tap in the joystick area still walks there
   await m.waitForTimeout(400);
   check((await order(m)).seq === before.seq + 1, "a quick tap in the lower area is still tap-to-move");
+  await closeAll();
+}
+
+if (on("museum")) {
+  console.log("\n# museum: walk in from the park, see an artifact up close with its card, walk out");
+  const a = await open("관람객");
+  const door = L.ZONE_DOORS.find((d) => d.floor === "M1");
+  await teleport(a, (door.mat.minX + door.mat.maxX) / 2, door.mat.maxZ + 1.4);
+  await a.waitForTimeout(3000);
+  await walkUntil(a, "w", (p) => p.x < 2300, 15000);
+  await a.waitForTimeout(1500);
+  check((await place(a)).includes("국립중앙박물관"), "stepping on the park's museum mat enters the museum", await place(a));
+  const f = L.FLOOR_BY_ID.M1;
+  const room = f.rooms.find((r) => r.name === "사유의 방");
+  await teleport(a, f.cx + (room.minX + room.maxX) / 2 - 0.8, (room.minZ + room.maxZ) / 2);
+  await a.waitForSelector(".museum-card", { timeout: 20000 }).catch(() => {});
+  const card = await a.$eval(".museum-card", (e) => e.textContent).catch(() => "");
+  check(card.includes("반가사유상") && card.includes("공공누리") && card.includes("국보"), "next to an artifact: its card (name, facts, source)", card.slice(0, 60));
+  check(!!(await a.$(".museum-view canvas")), "the card has a 3D close-up to turn");
+  await a.waitForFunction(() => performance.getEntriesByType("resource").filter((r) => r.name.includes("/models/museum/")).length >= 9, null, { timeout: 60000 }).catch(() => {});
+  const models = await a.evaluate(() => performance.getEntriesByType("resource").filter((r) => r.name.includes("/models/museum/")).length);
+  check(models >= 9, "the galleries load the 3D scans", `${models} files`);
+  const ex = L.PORTALS.find((p) => p.from === "M1" && p.kind === "exit");
+  await teleport(a, (ex.minX + ex.maxX) / 2, ex.minZ - 1.2);
+  await a.waitForTimeout(2000);
+  await walkUntil(a, "s", (p) => p.x > 2300, 15000);
+  await a.waitForTimeout(1500);
+  check((await place(a)).includes("서울대공원"), "the exit leads back to the park", await place(a));
   await closeAll();
 }
 
