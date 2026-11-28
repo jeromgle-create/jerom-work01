@@ -124,8 +124,12 @@ export const CAMPUS_DOORS = [
   { floor: "E1", label: "본관 현관", mat: { minX: 10.4, maxX: 13.6, minZ: 24.9, maxZ: 25.6 }, out: { x: 12, z: 27, ry: 0 } },
 ];
 /** Doors in other zones (world coordinates): the museum is reached from the park's entrance plaza. */
+/** Museum gate in the park (park-local): pillars either side of the door mat. */
+export const MUSEUM_GATE = { x: -13.5, z: 46, w: 5.6 };
 export const ZONE_DOORS = [
-  { floor: "M1", from: "park", label: "국립중앙박물관 가는 길", mat: { minX: 2400 - 10.2, maxX: 2400 - 6.8, minZ: 56.6, maxZ: 58.2 }, out: { x: 2400 - 8.5, z: 55, ry: Math.PI } },
+  // under the museum gate on the west side of the park's entrance plaza (park x = 2400 + local x);
+  // the gate faces the camera (south), so you walk north through it
+  { floor: "M1", from: "park", label: "국립중앙박물관 입장", mat: { minX: 2400 - 15.2, maxX: 2400 - 11.8, minZ: 45.3, maxZ: 46.7 }, out: { x: 2400 - 13.5, z: 49.4, ry: 0 } },
 ];
 // ---------- park next to the school (separate zone) ----------
 // A simplified take on 서울대공원: entrance plaza with the elephant-train stop (south), lake with
