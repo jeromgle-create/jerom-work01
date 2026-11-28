@@ -251,7 +251,7 @@ if (on("cafe")) {
   await a.waitForFunction(() => window.__mvDebug.actions().includes("order"), null, { timeout: 30000 }).catch(() => {});
   check((await actions(a)).includes("order"), "cafe: at the counter the order button appears");
   await a.evaluate(() => window.__mvDebug.act("order"));
-  await a.waitForSelector(".cafe-menu button[data-item='0']", { timeout: 10000 });
+  await a.waitForSelector(".cafe-menu button[data-item='0']", { timeout: 30000 }); // slow software rendering
   await a.click(".cafe-menu button[data-item='0']");
   await a.waitForFunction(() => window.__mvDebug.actions().includes("pickup"), null, { timeout: 30000 }).catch(() => {});
   check((await actions(a)).includes("pickup"), "cafe: the drink is ready after the barista's time (pickup button)");

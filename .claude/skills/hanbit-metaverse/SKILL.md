@@ -64,7 +64,9 @@ building mesh + collider in `School.tsx`. Mark ground floors `exit: true`.
 
 **Museum (국립중앙박물관 가상 전시관)** — floor `M1` in `RAW_FLOORS` (building `MUSEUM_NAME`, no stairs:
 `pads()` returns null), reached from the park through `ZONE_DOORS` (a door in another zone, world
-coords; `PORTALS` uses `door.from`). Galleries are rooms of kind `gallery` (builder in Interior.tsx:
+coords; `PORTALS` uses `door.from`) — the mat lies between the pillars of `MuseumGate` (Park.tsx, `MUSEUM_GATE`
+in layout.js: stone pillars with colliders, banners, big name sign on both faces; it faces south so the camera
+sees it and you walk north through it). Galleries are rooms of kind `gallery` (builder in Interior.tsx:
 wall panels, title, solid pedestals + name labels from `src/museum/exhibits.ts`); `inMuseum(k)` swaps the
 school furnishings of `hall` / `entrance` for museum ones. `src/museum/Museum.tsx`: `MuseumExhibits`
 (the real 3D scans in `public/models/museum/*.glb`, real size, glass cases, two-sided materials),

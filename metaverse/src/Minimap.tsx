@@ -145,7 +145,7 @@ function drawPark(c: Ctx, t: Tx, big: boolean) {
   label(c, t, P - 50, 40, "캠핑장", f);
   label(c, t, P + 48, 41, "잔디광장", f);
   label(c, t, P, 52, "정문", f);
-  label(c, t, P - 8.5, 60.5, "박물관", big ? 11 : 7);
+  label(c, t, P - 13.5, 44, "박물관", big ? 11 : 7);
   if (big) for (const pen of PENS) label(c, t, P + (pen.rect[0] + pen.rect[1]) / 2, (pen.rect[2] + pen.rect[3]) / 2, pen.name, 10);
 }
 
