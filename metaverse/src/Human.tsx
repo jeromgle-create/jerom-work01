@@ -9,7 +9,7 @@ import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js"
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { ARM, hands, type ArmPose } from "./hands";
-import { inkOutline, inkShell, softToonRamp, toonRamp, useAvatarStyle, type AvatarStyle } from "./toon";
+import { inkOutline, inkShell, rampFor, useAvatarStyle, type AvatarStyle } from "./toon";
 
 const E = new THREE.Euler();
 const QA = new THREE.Quaternion();
@@ -87,7 +87,7 @@ function outfitMaterial(src: THREE.MeshStandardMaterial, geo: THREE.BufferGeomet
   const mat =
     style === "real"
       ? new THREE.MeshStandardMaterial({ roughness: joints ? 0.5 : 0.75, metalness: 0 })
-      : new THREE.MeshToonMaterial({ gradientMap: style === "cute" ? softToonRamp() : toonRamp() });
+      : new THREE.MeshToonMaterial({ gradientMap: rampFor(style) });
   mat.name = src.name;
   const u = {
     bbMin: { value: bb.min.clone() },
@@ -97,10 +97,11 @@ function outfitMaterial(src: THREE.MeshStandardMaterial, geo: THREE.BufferGeomet
     cPants: { value: new THREE.Color(c.pants) },
     cShoes: { value: new THREE.Color(c.shoes) },
     top: { value: c.top },
-    // pastel: mix towards white (cute)
-    pastel: { value: style === "cute" ? 0.1 : 0 },
+    // pastel: mix towards white (cute) or a faded warm cel colour (retro)
+    pastel: { value: style === "cute" ? 0.1 : style === "retro" ? 0.14 : 0 },
+    tint: { value: new THREE.Color(style === "retro" ? "#f3d9b0" : "#ffffff") },
     // joint rings a little darker, like seams; cel shading gets no environment light: lift it
-    shade: { value: style === "cute" ? (joints ? 1.12 : 1.22) : style === "toon" ? (joints ? 1.3 : 1.45) : joints ? 0.86 : 1 },
+    shade: { value: style === "cute" ? (joints ? 1.12 : 1.22) : style === "retro" ? (joints ? 1.18 : 1.26) : style === "toon" ? (joints ? 1.3 : 1.45) : joints ? 0.86 : 1 },
   };
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
@@ -110,7 +111,7 @@ function outfitMaterial(src: THREE.MeshStandardMaterial, geo: THREE.BufferGeomet
     sh.fragmentShader = sh.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nvarying vec3 vBind;\nuniform vec3 bbMin, bbMax, cSkin, cShirt, cPants, cShoes;\nuniform float shade, pastel;\nuniform int top;",
+        "#include <common>\nvarying vec3 vBind;\nuniform vec3 bbMin, bbMax, cSkin, cShirt, cPants, cShoes, tint;\nuniform float shade, pastel;\nuniform int top;",
       )
       .replace(
         "#include <color_fragment>",
@@ -134,7 +135,7 @@ function outfitMaterial(src: THREE.MeshStandardMaterial, geo: THREE.BufferGeomet
           if (top == 3) wear = hn > 0.33 ? cShirt : cSkin;         // dress to the knees, bare legs
           if (top == 5 && hn > 0.3) wear = rain;                   // long raincoat
         } else wear = top == 5 ? vec3(0.95, 0.75, 0.15) : cShoes;  // rain boots
-        wear = mix(wear, vec3(1.0), pastel);
+        wear = mix(wear, tint, pastel);
         diffuseColor.rgb = wear * shade;`,
       );
   };
@@ -146,9 +147,10 @@ function outfitMaterial(src: THREE.MeshStandardMaterial, geo: THREE.BufferGeomet
 function partMaterial(color: string, style: AvatarStyle) {
   const c = new THREE.Color(color);
   if (style === "cute") c.lerp(new THREE.Color("#ffffff"), 0.1);
+  if (style === "retro") c.lerp(new THREE.Color("#f3d9b0"), 0.14);
   return style === "real"
     ? new THREE.MeshStandardMaterial({ color: c, roughness: 0.8 })
-    : new THREE.MeshToonMaterial({ color: c.multiplyScalar(style === "cute" ? 1.05 : 1.25), gradientMap: style === "cute" ? softToonRamp() : toonRamp() });
+    : new THREE.MeshToonMaterial({ color: c.multiplyScalar(style === "cute" ? 1.05 : style === "retro" ? 1.15 : 1.25), gradientMap: rampFor(style) });
 }
 
 /** Hat on the head bone (bone units are centimetres; the head is about 13 cm in radius). */
@@ -204,7 +206,7 @@ function HumanModel({ color, riding, arm, hand, seed = "", outfit }: Props) {
     model.scene.updateMatrixWorld(true); // the rig's own scale (e.g. 0.01) must be in the bounds
     const box = new THREE.Box3().setFromObject(model.scene, true);
     // cute: a smaller, chibi body (the head is made bigger below)
-    const scale = (HEIGHT / Math.max(0.01, box.max.y - box.min.y)) * (style === "cute" ? 0.8 : 1);
+    const scale = (HEIGHT / Math.max(0.01, box.max.y - box.min.y)) * (style === "cute" ? 0.8 : style === "retro" ? 0.96 : 1);
     const h = hash(seed);
     const look: Look = { skin: SKIN[h % SKIN.length], shirt: color, pants: PANTS[(h >>> 3) % PANTS.length], shoes: "#f2f2f0", hair: HAIR[(h >>> 6) % HAIR.length], top: TOP_ID[top] ?? 0 };
     const inks: [THREE.Object3D, THREE.Object3D][] = [];
@@ -220,7 +222,9 @@ function HumanModel({ color, riding, arm, hand, seed = "", outfit }: Props) {
         // cute style: a thinner, warm brown line instead of black ink
         m.geometry.computeBoundingBox();
         const gb = m.geometry.boundingBox!;
-        inks.push([m.parent!, style === "cute" ? inkOutline(m, (gb.max.y - gb.min.y) * 0.0035, "#5a3d2b") : inkOutline(m, (gb.max.y - gb.min.y) * 0.006)]);
+        // retro: bold dark-brown lines, like hand-inked cels
+        const hgt = gb.max.y - gb.min.y;
+        inks.push([m.parent!, style === "cute" ? inkOutline(m, hgt * 0.0035, "#5a3d2b") : style === "retro" ? inkOutline(m, hgt * 0.0085, "#2b1a10") : inkOutline(m, hgt * 0.006)]);
       }
     });
     for (const [parent, ink] of inks) parent.add(ink);
@@ -263,7 +267,47 @@ function HumanModel({ color, riding, arm, hand, seed = "", outfit }: Props) {
       if (style !== "real") {
         // big eyes with a white sparkle; cute: warm brown eyes, rounder hair and rosy cheeks
         const white = new THREE.MeshBasicMaterial({ color: "#ffffff" });
-        for (const e of eyes) {
+        if (style === "retro") {
+          // big round white eyes with black pupils, thick brows, chunky spiky hair
+          const pupil = new THREE.MeshBasicMaterial({ color: "#111111" });
+          for (const e of eyes) {
+            e.scale.set(1.75, 2.05, 0.55);
+            e.position.y = 11;
+            e.material = white;
+            // on the front of the white (sphere radius 1.5), big enough to read from the game camera
+            const p = new THREE.Mesh(new THREE.SphereGeometry(0.78, 10, 8), pupil);
+            p.position.set(0, -0.15, 1.42);
+            p.scale.set(1, 1, 0.4);
+            const g = new THREE.Mesh(new THREE.SphereGeometry(0.24, 6, 4), white);
+            g.position.set(0.3, 0.35, 0.7);
+            p.add(g);
+            e.add(p);
+          }
+          const brow = new THREE.MeshBasicMaterial({ color: "#2b1a10" });
+          for (const x of [-1, 1]) {
+            const b = new THREE.Mesh(new THREE.BoxGeometry(5.4, 1.5, 1.2), brow);
+            b.position.set(x * 4.2, 14.9, 13.3);
+            b.rotation.z = x * -0.12;
+            head.add(b);
+          }
+          // spikes around the crown and over the forehead
+          const spikes: [number, number, number, number, number][] = [
+            [0, 25.5, -1, 0, 0], [-6, 24, 0, 0.5, 0.15], [6, 24, 0, -0.5, 0.15], [-10, 20, 1, 0.95, 0.1], [10, 20, 1, -0.95, 0.1],
+            [-4, 22, 9, 0.35, 0.9], [4, 22, 9, -0.35, 0.9], [0, 23, -8, 0, -0.8],
+          ];
+          // under a hat only the fringe spikes show (the crown ones would poke through)
+          for (const [x, y, z, rz, rx] of hat === "none" ? spikes : spikes.filter((q) => q[2] > 5)) {
+            const sp = new THREE.Mesh(new THREE.ConeGeometry(4.2, 9, 6), hairMat);
+            sp.position.set(x, y, z);
+            sp.rotation.set(rx, 0, rz);
+            sp.castShadow = true;
+            head.add(sp);
+            head.add(inkShell(sp, 1.1, "#2b1a10"));
+          }
+          hair.scale.set(1.06, 1.02, 1.1);
+          head.add(inkShell(hair, 1.06, "#2b1a10"));
+        }
+        for (const e of style === "retro" ? [] : eyes) {
           e.scale.set(style === "cute" ? 1.6 : 1.45, style === "cute" ? 2.1 : 1.9, 0.6);
           e.position.y = style === "cute" ? 10.4 : 11.2;
           e.material = new THREE.MeshBasicMaterial({ color: style === "cute" ? "#3b2417" : "#141414" });
@@ -282,7 +326,7 @@ function HumanModel({ color, riding, arm, hand, seed = "", outfit }: Props) {
             head.add(b);
           }
           head.add(inkShell(hair, 1.04, "#5a3d2b"));
-        } else head.add(inkShell(hair, 1.06));
+        } else if (style === "toon") head.add(inkShell(hair, 1.06));
       }
       head.add(hair, fringe, ...eyes);
       if (hat !== "none") head.add(makeHat(hat, color, style));
@@ -344,7 +388,7 @@ function HumanModel({ color, riding, arm, hand, seed = "", outfit }: Props) {
     actions.run.setEffectiveTimeScale(THREE.MathUtils.clamp(s / RUN_SPEED, 0.7, 1.6));
     mixer.update(Math.min(dt, 0.1));
     // cute style: a big round head on the smaller body (hair, face and hat grow with it)
-    legs.head?.scale.setScalar(style === "cute" ? 1.6 : 1);
+    legs.head?.scale.setScalar(style === "cute" ? 1.6 : style === "retro" ? 1.15 : 1);
     // Seated on a ride: thighs forward, shins down, and the body lowered so the feet hang where the
     // standing feet were (ride poses give the feet height) and the hips rest on the seat.
     for (const bone of legs.up) bone?.rotateX(seated ? SIT_HIP : 0);

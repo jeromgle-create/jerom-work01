@@ -62,13 +62,17 @@ it proves every room is still reachable.
 (stairs and portals are generated). A new building also needs a campus door in `CAMPUS_DOORS` and a
 building mesh + collider in `School.tsx`. Mark ground floors `exit: true`.
 
-**Avatar styles and clothes** — `src/toon.ts`: `AvatarStyle` "real" | "toon" | "cute", per viewer
+**Avatar styles and clothes** — `src/toon.ts`: `AvatarStyle` "real" | "toon" | "cute" | "retro", per viewer
 (`useAvatarStyle`, `nextStyle`, localStorage `mv-style`, top-bar `.toon-btn`, `__mvDebug.style()`). `Human`
 rebuilds its clone when the style or outfit changes. Toon: `MeshToonMaterial` + 3-step `toonRamp()`, colours
 ×1.45, black `inkOutline()` (back-face SkinnedMesh sharing geometry + skeleton, pushed along the skinned
 normal after `#include <skinning_vertex>`; width = share of the mesh's own bbox height — X Bot units are not
 metres). Cute: body ×0.8, head bone scaled ×1.6 every frame after `mixer.update` (the clips have scale
 tracks), 4-step `softToonRamp()`, slight pastel (0.1), thin brown ink, brown eyes, blush, rounder hair.
+Retro (generic 70s–80s TV anime, no specific characters): 2-step `flatRamp()` (`rampFor(style)` picks the
+ramp), warm faded tint (`tint` uniform, 0.14), bold dark-brown ink (0.0085 × bbox), body ×0.96, head ×1.15,
+big white eyes with black pupils (pupil on the white's front, z ≈ 1.42 of radius 1.5, or it hides inside),
+thick box brows, cone hair spikes on the head bone (only the fringe ones under a hat).
 Clothes: `shared/outfits.js` (`TOPS`, `HATS`, `cleanOutfit` on the server: "auto"/unknown → random),
 picked on the join screen (remembered `mv:outfit`), sent in `join`, in `publicPlayer.outfit`; `Human` gets
 `outfit` — the clothes shader takes `top` (sleeves, collar + tie, bib + straps, dress/raincoat length, boots),
