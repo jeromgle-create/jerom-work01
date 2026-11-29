@@ -14,6 +14,13 @@ import Human from "./Human";
 import { NPCS, npcAt, type NpcPhase } from "./cafeNpcs";
 import { hands, type ArmPose } from "./hands";
 
+/** What the regulars wear (민지, 준호, 서연). */
+const NPC_OUTFITS = [
+  { top: "dress", hat: "beret" },
+  { top: "overalls", hat: "cap" },
+  { top: "hoodie", hat: "straw" },
+];
+
 /** Height of a seated guest's group (Human lowers a seated body by 0.5 m). */
 export const CAFE_SEAT_Y = 0.06;
 const TABLE_TOP = 0.76;
@@ -190,7 +197,7 @@ function Barista() {
   });
   return (
     <group ref={g} position={[CAFE.barista.x, 0, CAFE.barista.z]}>
-      <Human color="#f4f1ea" seed="barista" fallback={null} />
+      <Human color="#f4f1ea" seed="barista" outfit={{ top: "tee", hat: "none" }} fallback={null} />
       {/* green apron */}
       <mesh position={[0, 1.0, 0.16]}>
         <boxGeometry args={[0.36, 0.55, 0.02]} />
@@ -249,7 +256,7 @@ function Npc({ i }: { i: number }) {
   return (
     <>
       <group ref={g}>
-        <Human color={NPCS[i].color} seed={`npc-${NPCS[i].name}`} riding={() => seated.current} arm={() => arm.current} hand={`npc:${i}`} fallback={null} />
+        <Human color={NPCS[i].color} seed={`npc-${NPCS[i].name}`} outfit={NPC_OUTFITS[i % NPC_OUTFITS.length]} riding={() => seated.current} arm={() => arm.current} hand={`npc:${i}`} fallback={null} />
       </group>
       <group ref={cup}>
         <Drink item={drink.item} />

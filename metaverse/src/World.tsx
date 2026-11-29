@@ -73,8 +73,8 @@ function useDark() {
 }
 
 /** A realistic animated person; the simple capsule shows while the model loads. */
-function Person({ id, color, riding }: { id: string; color: string; riding: () => boolean }) {
-  return <Human color={color} seed={id} riding={riding} arm={() => guestArm(id)} hand={id} fallback={<Avatar color={color} />} />;
+function Person({ id, color, riding, outfit }: { id: string; color: string; riding: () => boolean; outfit?: Player["outfit"] }) {
+  return <Human color={color} seed={id} outfit={outfit} riding={riding} arm={() => guestArm(id)} hand={id} fallback={<Avatar color={color} />} />;
 }
 
 function Avatar({ color }: { color: string }) {
@@ -327,7 +327,7 @@ function LocalPlayer({ start, onZone }: { start: Player; onZone: (z: ZoneId) => 
 
   return (
     <group ref={group}>
-      <Person id={start.id} color={start.color} riding={() => !!riding.current || seatedAt.current !== null} />
+      <Person id={start.id} color={start.color} outfit={start.outfit} riding={() => !!riding.current || seatedAt.current !== null} />
     </group>
   );
 }
@@ -571,7 +571,7 @@ function RemotePlayer({ player }: { player: Player }) {
   });
   return (
     <group ref={group}>
-      <Person id={player.id} color={player.color} riding={() => rides.has(player.id) || (cafe.get(player.id)?.seat ?? null) !== null} />
+      <Person id={player.id} color={player.color} outfit={player.outfit} riding={() => rides.has(player.id) || (cafe.get(player.id)?.seat ?? null) !== null} />
     </group>
   );
 }

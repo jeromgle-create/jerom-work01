@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { existsSync } from "node:fs";
 import { Server } from "socket.io";
+import { cleanOutfit } from "../shared/outfits.js";
 import { CAFE, CAFE_MENU, CAFE_MIN_PRICE, CAFE_SEATS, carGap, PARK, PARK_RIDES, PORTALS, RIDES, SPAWN, ZONE_RECTS, cafeStandSpot, locationKey, seatCar, seatEndU, seatPose } from "../shared/layout.js";
 
 const PORT = Number(process.env.PORT) || 3001;
@@ -94,7 +95,7 @@ const clean = (s, max) =>
     .replace(/[\u0000-\u001f\u007f]/g, "")
     .trim()
     .slice(0, max);
-const publicPlayer = ({ id, name, color, x, z, ry, voice, muted, ride, cafe }) => ({ id, name, color, x, z, ry, voice, muted, ride: ride ?? null, cafe: cafe ?? null });
+const publicPlayer = ({ id, name, color, outfit, x, z, ry, voice, muted, ride, cafe }) => ({ id, name, color, outfit, x, z, ry, voice, muted, ride: ride ?? null, cafe: cafe ?? null });
 /** Cafe state of one guest as clients see it: their seat and their order (null when none). */
 const cafeView = (p) => ({ id: p.id, ...p.cafe });
 const voiceState = (p) => ({ id: p.id, voice: p.voice, muted: p.muted });
@@ -108,6 +109,7 @@ io.on("connection", (socket) => {
     }
     const name = clean(payload?.name, NAME_MAX) || "손님";
     const color = /^#[0-9a-fA-F]{6}$/.test(payload?.color) ? payload.color : "#4f8cff";
+    const outfit = cleanOutfit(payload?.outfit); // clothes picked on the join screen (or random)
     // Spawn on a ring around the middle of the field (kept free of scenery).
     const angle = Math.random() * Math.PI * 2;
     const radius = 2.5 + Math.random() * 2.5;
@@ -115,6 +117,7 @@ io.on("connection", (socket) => {
       id: socket.id,
       name,
       color,
+      outfit,
       x: SPAWN.x + Math.cos(angle) * radius,
       z: SPAWN.z + Math.sin(angle) * radius,
       ry: 0,

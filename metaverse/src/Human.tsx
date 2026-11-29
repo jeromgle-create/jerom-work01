@@ -9,7 +9,7 @@ import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js"
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { ARM, hands, type ArmPose } from "./hands";
-import { inkOutline, inkShell, toonRamp, useToon } from "./toon";
+import { inkOutline, inkShell, softToonRamp, toonRamp, useAvatarStyle, type AvatarStyle } from "./toon";
 
 const E = new THREE.Euler();
 const QA = new THREE.Quaternion();
@@ -52,6 +52,8 @@ type Props = {
   arm?: () => ArmPose | null;
   /** publish the right hand's world position under this key (see hands.ts) */
   hand?: string;
+  /** clothes picked on the join screen (shared/outfits.js) */
+  outfit?: { top: string; hat: string } | null;
   fallback: ReactNode;
 };
 
@@ -68,16 +70,24 @@ const PANTS = ["#26324a", "#2f2f35", "#3b4a5e", "#5a4632", "#1f2a3a"];
 const SKIN = ["#f1c7a5", "#e8b893", "#f6d2b5", "#dcaa84"];
 const hash = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7) >>> 0;
 
+/** Clothes types (see shared/outfits.js) as numbers for the shader. */
+const TOP_ID: Record<string, number> = { tee: 0, hoodie: 1, uniform: 2, dress: 3, overalls: 4, raincoat: 5 };
+type Look = { skin: string; shirt: string; pants: string; shoes: string; hair: string; top: number };
+
 /**
  * Clothes painted on the mannequin by body region, from the bind-pose vertex position (the mesh's
  * own normalised coordinates: y = height, x = arm span in the T-pose): head and hands skin, upper
- * body the shirt (player colour), legs trousers, feet shoes.
+ * body the top (player colour), legs trousers, feet shoes; the top's type changes sleeves, legs,
+ * straps, collar and length (dress / raincoat reach the knees).
  */
-function outfitMaterial(src: THREE.MeshStandardMaterial, geo: THREE.BufferGeometry, c: { skin: string; shirt: string; pants: string; shoes: string }, joints: boolean, toon = false) {
+function outfitMaterial(src: THREE.MeshStandardMaterial, geo: THREE.BufferGeometry, c: Look, joints: boolean, style: AvatarStyle) {
   geo.computeBoundingBox();
   const bb = geo.boundingBox!;
-  // webtoon: flat cel bands instead of smooth shading (same clothes painting below)
-  const mat = toon ? new THREE.MeshToonMaterial({ gradientMap: toonRamp() }) : new THREE.MeshStandardMaterial({ roughness: joints ? 0.5 : 0.75, metalness: 0 });
+  // webtoon: flat cel bands; cute: four soft bands and pastel colours (same clothes painting)
+  const mat =
+    style === "real"
+      ? new THREE.MeshStandardMaterial({ roughness: joints ? 0.5 : 0.75, metalness: 0 })
+      : new THREE.MeshToonMaterial({ gradientMap: style === "cute" ? softToonRamp() : toonRamp() });
   mat.name = src.name;
   const u = {
     bbMin: { value: bb.min.clone() },
@@ -86,8 +96,11 @@ function outfitMaterial(src: THREE.MeshStandardMaterial, geo: THREE.BufferGeomet
     cShirt: { value: new THREE.Color(c.shirt) },
     cPants: { value: new THREE.Color(c.pants) },
     cShoes: { value: new THREE.Color(c.shoes) },
+    top: { value: c.top },
+    // pastel: mix towards white (cute)
+    pastel: { value: style === "cute" ? 0.1 : 0 },
     // joint rings a little darker, like seams; cel shading gets no environment light: lift it
-    shade: { value: toon ? (joints ? 1.3 : 1.45) : joints ? 0.86 : 1 },
+    shade: { value: style === "cute" ? (joints ? 1.12 : 1.22) : style === "toon" ? (joints ? 1.3 : 1.45) : joints ? 0.86 : 1 },
   };
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
@@ -97,35 +110,103 @@ function outfitMaterial(src: THREE.MeshStandardMaterial, geo: THREE.BufferGeomet
     sh.fragmentShader = sh.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nvarying vec3 vBind;\nuniform vec3 bbMin, bbMax, cSkin, cShirt, cPants, cShoes;\nuniform float shade;",
+        "#include <common>\nvarying vec3 vBind;\nuniform vec3 bbMin, bbMax, cSkin, cShirt, cPants, cShoes;\nuniform float shade, pastel;\nuniform int top;",
       )
       .replace(
         "#include <color_fragment>",
         `#include <color_fragment>
         float hn = (vBind.y - bbMin.y) / (bbMax.y - bbMin.y);
         float xn = abs(vBind.x - (bbMin.x + bbMax.x) * 0.5) / ((bbMax.x - bbMin.x) * 0.5);
-        vec3 wear = hn > 0.835 ? cSkin : xn > 0.8 ? cSkin : hn > 0.535 ? cShirt : hn > 0.045 ? cPants : cShoes;
-        // short sleeves end above the elbow
-        if (hn > 0.6 && hn <= 0.835 && xn > 0.42 && xn <= 0.8) wear = cSkin;
+        vec3 navy = vec3(0.13, 0.17, 0.32), denim = vec3(0.24, 0.38, 0.62), rain = vec3(0.98, 0.80, 0.18);
+        vec3 wear;
+        if (hn > 0.835 || xn > 0.8) wear = cSkin;                 // head, hands
+        else if (hn > 0.535) {                                     // body and arms
+          wear = top == 5 ? rain : top == 2 ? navy : cShirt;
+          bool arms = xn > 0.42;
+          // short sleeves (tee, dress, overalls); hoodie, uniform, raincoat have long ones
+          if ((top == 0 || top == 3 || top == 4) && arms && hn > 0.6) wear = cSkin;
+          if (top == 2 && !arms && xn < 0.12 && hn > 0.73) wear = vec3(0.96);            // white collar
+          if (top == 2 && !arms && xn < 0.03 && hn > 0.6 && hn < 0.8) wear = cShirt;     // tie in your colour
+          if (top == 4 && !arms && (hn < 0.64 || (abs(xn - 0.17) < 0.045 && hn < 0.8))) wear = denim; // bib and straps
+          if (top == 1 && !arms && xn < 0.2 && hn > 0.57 && hn < 0.63) wear *= 0.8;   // hoodie pocket
+        } else if (hn > 0.045) {                                   // legs
+          wear = top == 4 ? denim : top == 2 ? vec3(0.42, 0.43, 0.47) : cPants;
+          if (top == 3) wear = hn > 0.33 ? cShirt : cSkin;         // dress to the knees, bare legs
+          if (top == 5 && hn > 0.3) wear = rain;                   // long raincoat
+        } else wear = top == 5 ? vec3(0.95, 0.75, 0.15) : cShoes;  // rain boots
+        wear = mix(wear, vec3(1.0), pastel);
         diffuseColor.rgb = wear * shade;`,
       );
   };
-  mat.customProgramCacheKey = () => `outfit-${joints}-${toon}`;
+  mat.customProgramCacheKey = () => `outfit-${joints}-${style}`;
   return mat;
 }
 
-function HumanModel({ color, riding, arm, hand, seed = "" }: Props) {
+/** A material for added pieces (hats, skirts, hoods) in the current style. */
+function partMaterial(color: string, style: AvatarStyle) {
+  const c = new THREE.Color(color);
+  if (style === "cute") c.lerp(new THREE.Color("#ffffff"), 0.1);
+  return style === "real"
+    ? new THREE.MeshStandardMaterial({ color: c, roughness: 0.8 })
+    : new THREE.MeshToonMaterial({ color: c.multiplyScalar(style === "cute" ? 1.05 : 1.25), gradientMap: style === "cute" ? softToonRamp() : toonRamp() });
+}
+
+/** Hat on the head bone (bone units are centimetres; the head is about 13 cm in radius). */
+function makeHat(kind: string, color: string, style: AvatarStyle) {
+  const g = new THREE.Group();
+  const m = (c: string) => partMaterial(c, style);
+  if (kind === "straw") {
+    const straw = m("#e8c77a");
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(24, 24, 1.2, 28), straw);
+    brim.position.y = 20;
+    const crown = new THREE.Mesh(new THREE.CylinderGeometry(11, 12.5, 9, 22), straw);
+    crown.position.y = 25;
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(12.6, 12.6, 2.4, 22), m("#d64545"));
+    band.position.y = 22;
+    g.add(brim, crown, band);
+  } else if (kind === "beret") {
+    const b = new THREE.Mesh(new THREE.SphereGeometry(15, 22, 12), m(color));
+    b.scale.set(1, 0.42, 1);
+    b.position.set(2, 22, -1);
+    b.rotation.z = -0.25;
+    const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 2.5, 6), m("#333333"));
+    stalk.position.set(2.5, 28, -1);
+    g.add(b, stalk);
+  } else if (kind === "cap") {
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(13.6, 22, 12, 0, Math.PI * 2, 0, Math.PI / 2), m(color));
+    dome.position.y = 15;
+    const peak = new THREE.Mesh(new THREE.CylinderGeometry(9, 9, 1, 20, 1, false, -Math.PI / 2, Math.PI), m(color));
+    peak.position.set(0, 15.4, 8);
+    peak.scale.set(1, 1, 1.5);
+    g.add(dome, peak);
+  } else if (kind === "beanie") {
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(13.8, 22, 12, 0, Math.PI * 2, 0, Math.PI / 2), m(color));
+    dome.position.y = 14;
+    dome.scale.set(1, 1.15, 1);
+    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(14, 14, 4, 22), m("#f2efe6"));
+    cuff.position.y = 15;
+    const pom = new THREE.Mesh(new THREE.SphereGeometry(3.6, 12, 8), m("#f2efe6"));
+    pom.position.y = 30.5;
+    g.add(dome, cuff, pom);
+  }
+  return g;
+}
+
+function HumanModel({ color, riding, arm, hand, seed = "", outfit }: Props) {
   const model = useLoader(GLTFLoader, URL, withMeshopt) as GLTF;
-  const toon = useToon();
+  const style = useAvatarStyle();
   const root = useRef<THREE.Group>(null);
+  const top = outfit?.top ?? "tee";
+  const hat = outfit?.hat ?? "none";
 
   const { scene, scale } = useMemo(() => {
     const scene = cloneSkinned(model.scene) as THREE.Group;
     model.scene.updateMatrixWorld(true); // the rig's own scale (e.g. 0.01) must be in the bounds
     const box = new THREE.Box3().setFromObject(model.scene, true);
-    const scale = HEIGHT / Math.max(0.01, box.max.y - box.min.y);
+    // cute: a smaller, chibi body (the head is made bigger below)
+    const scale = (HEIGHT / Math.max(0.01, box.max.y - box.min.y)) * (style === "cute" ? 0.8 : 1);
     const h = hash(seed);
-    const look = { skin: SKIN[h % SKIN.length], shirt: color, pants: PANTS[(h >>> 3) % PANTS.length], shoes: "#f2f2f0", hair: HAIR[(h >>> 6) % HAIR.length] };
+    const look: Look = { skin: SKIN[h % SKIN.length], shirt: color, pants: PANTS[(h >>> 3) % PANTS.length], shoes: "#f2f2f0", hair: HAIR[(h >>> 6) % HAIR.length], top: TOP_ID[top] ?? 0 };
     const inks: [THREE.Object3D, THREE.Object3D][] = [];
     scene.traverse((o) => {
       const m = o as THREE.SkinnedMesh;
@@ -133,19 +214,38 @@ function HumanModel({ color, riding, arm, hand, seed = "" }: Props) {
       m.castShadow = true;
       m.frustumCulled = false; // skinned bounds don't follow the animation
       const src = m.material as THREE.MeshStandardMaterial;
-      m.material = outfitMaterial(src, m.geometry, look, /Joints/i.test(src.name), toon);
-      if (toon && m.isSkinnedMesh) {
-        // ink width as a share of the body height in the mesh's own units (the rig's units vary)
+      m.material = outfitMaterial(src, m.geometry, look, /Joints/i.test(src.name), style);
+      if (style !== "real" && m.isSkinnedMesh) {
+        // ink width as a share of the body height in the mesh's own units (the rig's units vary);
+        // cute style: a thinner, warm brown line instead of black ink
         m.geometry.computeBoundingBox();
         const gb = m.geometry.boundingBox!;
-        inks.push([m.parent!, inkOutline(m, (gb.max.y - gb.min.y) * 0.006)]);
+        inks.push([m.parent!, style === "cute" ? inkOutline(m, (gb.max.y - gb.min.y) * 0.0035, "#5a3d2b") : inkOutline(m, (gb.max.y - gb.min.y) * 0.006)]);
       }
     });
     for (const [parent, ink] of inks) parent.add(ink);
+    // Skirt-like pieces on the hips (dress, raincoat) and a hood (hoodie, raincoat), in bone units (cm).
+    const hips = scene.getObjectByName("mixamorigHips");
+    if (hips && (top === "dress" || top === "raincoat")) {
+      const len = top === "dress" ? 34 : 44;
+      const skirt = new THREE.Mesh(new THREE.CylinderGeometry(15, top === "dress" ? 25 : 21, len, 20, 1, true), partMaterial(top === "dress" ? "#" + new THREE.Color(color).multiplyScalar(0.82).getHexString() : "#f2c21b", style));
+      (skirt.material as THREE.Material).side = THREE.DoubleSide;
+      skirt.position.y = -len / 2 + 6;
+      skirt.castShadow = true;
+      hips.add(skirt);
+    }
+    const neck = scene.getObjectByName("mixamorigNeck");
+    if (neck && (top === "hoodie" || top === "raincoat")) {
+      const hood = new THREE.Mesh(new THREE.SphereGeometry(11, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.6), partMaterial(top === "raincoat" ? "#f8cd2e" : color, style));
+      hood.position.set(0, 4, -8);
+      hood.rotation.x = -1.9;
+      hood.scale.set(1.1, 1, 0.7);
+      neck.add(hood);
+    }
     // Hair and a face on the head bone (bone units are centimetres: the rig is scaled by 0.01).
     const head = scene.getObjectByName("mixamorigHead");
     if (head) {
-      const hairMat = toon ? new THREE.MeshToonMaterial({ color: look.hair, gradientMap: toonRamp() }) : new THREE.MeshStandardMaterial({ color: look.hair, roughness: 0.85 });
+      const hairMat = partMaterial(look.hair, style);
       const hair = new THREE.Mesh(new THREE.SphereGeometry(12.6, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.56), hairMat);
       hair.position.set(0, 12.8, -1.4);
       hair.scale.set(1, 0.95, 1.08);
@@ -160,22 +260,36 @@ function HumanModel({ color, riding, arm, hand, seed = "" }: Props) {
         e.scale.set(1, 1.25, 0.6);
         return e;
       });
-      if (toon) {
-        // webtoon eyes: big, with a white sparkle; ink line around the hair
+      if (style !== "real") {
+        // big eyes with a white sparkle; cute: warm brown eyes, rounder hair and rosy cheeks
         const white = new THREE.MeshBasicMaterial({ color: "#ffffff" });
         for (const e of eyes) {
-          e.scale.set(1.45, 1.9, 0.6);
-          e.material = new THREE.MeshBasicMaterial({ color: "#141414" });
+          e.scale.set(style === "cute" ? 1.6 : 1.45, style === "cute" ? 2.1 : 1.9, 0.6);
+          e.position.y = style === "cute" ? 10.4 : 11.2;
+          e.material = new THREE.MeshBasicMaterial({ color: style === "cute" ? "#3b2417" : "#141414" });
           const glint = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 6), white);
           glint.position.set(0.45, 0.55, 0.9);
           e.add(glint);
         }
-        head.add(inkShell(hair, 1.06));
+        if (style === "cute") {
+          hair.scale.set(1.1, 1.05, 1.15);
+          fringe.scale.set(1.08, 1.1, 1.1);
+          const blush = new THREE.MeshBasicMaterial({ color: "#ff9b9b", transparent: true, opacity: 0.55, depthWrite: false });
+          for (const x of [-7, 7]) {
+            const b = new THREE.Mesh(new THREE.CircleGeometry(2.1, 16), blush);
+            b.position.set(x, 6.8, 12.2);
+            b.rotation.y = x * 0.045;
+            head.add(b);
+          }
+          head.add(inkShell(hair, 1.04, "#5a3d2b"));
+        } else head.add(inkShell(hair, 1.06));
       }
       head.add(hair, fringe, ...eyes);
+      if (hat !== "none") head.add(makeHat(hat, color, style));
     }
+    if (import.meta.env.VITE_MV_DEBUG === "1") ((window as unknown as { __mvHumans?: object[] }).__mvHumans ??= []).push({ seed, top, scene }); // tests: inspect avatars
     return { scene, scale };
-  }, [model, color, seed, toon]);
+  }, [model, color, seed, style, top, hat]);
 
   const mixer = useMemo(() => new THREE.AnimationMixer(scene), [scene]);
   const actions = useMemo(() => {
@@ -196,6 +310,7 @@ function HumanModel({ color, riding, arm, hand, seed = "" }: Props) {
       arm: b("mixamorigRightArm"),
       fore: b("mixamorigRightForeArm"),
       hand: b("mixamorigRightHand"),
+      head: b("mixamorigHead"),
       left: { arm: b("mixamorigLeftArm"), fore: b("mixamorigLeftForeArm"), hand: b("mixamorigLeftHand") },
     };
   }, [scene]);
@@ -228,6 +343,8 @@ function HumanModel({ color, riding, arm, hand, seed = "" }: Props) {
     actions.walk.setEffectiveTimeScale(THREE.MathUtils.clamp(s / WALK_SPEED, 0.6, 1.6));
     actions.run.setEffectiveTimeScale(THREE.MathUtils.clamp(s / RUN_SPEED, 0.7, 1.6));
     mixer.update(Math.min(dt, 0.1));
+    // cute style: a big round head on the smaller body (hair, face and hat grow with it)
+    legs.head?.scale.setScalar(style === "cute" ? 1.6 : 1);
     // Seated on a ride: thighs forward, shins down, and the body lowered so the feet hang where the
     // standing feet were (ride poses give the feet height) and the hips rest on the seat.
     for (const bone of legs.up) bone?.rotateX(seated ? SIT_HIP : 0);

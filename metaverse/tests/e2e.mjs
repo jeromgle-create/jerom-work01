@@ -4,7 +4,7 @@
 // Sections: sync, stairs, rides, click, pan, zoom, map, voice, cafe, viewpad, loops, joystick, museum, toon
 // Note: software rendering runs at a few fps, so walking is slow; timeouts are generous.
 import * as L from "../shared/layout.js";
-import { check, done, join, launch, order, pan, place, pos, rides, round, selfId, teleport, touch, walkUntil, zoom } from "./lib.mjs";
+import { URL as SITE, check, done, join, launch, order, pan, place, pos, rides, round, selfId, teleport, touch, walkUntil, zoom } from "./lib.mjs";
 
 const want = new Set(process.argv.slice(2));
 const on = (s) => want.size === 0 || want.has(s);
@@ -375,20 +375,42 @@ if (on("museum")) {
 }
 
 if (on("toon")) {
-  console.log("\n# webtoon style: a per-viewer switch for avatars, remembered in this browser");
-  const a = await open("웹툰");
-  check((await a.evaluate(() => window.__mvDebug.toon())) === false && (await a.textContent(".toon-btn")).includes("꺼짐"), "realistic avatars by default");
-  await a.click(".toon-btn");
-  await a.waitForTimeout(1500);
-  check((await a.evaluate(() => window.__mvDebug.toon())) === true && (await a.textContent(".toon-btn")).includes("켜짐"), "the button switches avatars to webtoon style");
-  await a.reload();
-  await a.fill("#nick", "웹툰2");
-  await a.click("button.primary");
-  await a.waitForSelector(".minimap", { timeout: 60000 });
-  check((await a.evaluate(() => window.__mvDebug.toon())) === true, "the choice is remembered after reloading");
+  console.log("\n# avatar styles (realistic / webtoon / cute, per viewer, remembered) and clothes picked on joining");
+  const style = (p) => p.evaluate(() => window.__mvDebug.style());
+  // b picks a dress and a beret on the join screen
+  const ctx = await browser.newContext({ viewport: { width: 1100, height: 700 } });
+  const b = await ctx.newPage();
+  b.errors = [];
+  b.on("pageerror", (err) => b.errors.push(err.message));
+  pages.push(b);
+  await b.goto(SITE, { timeout: 90000 });
+  await b.fill("#nick", "원피스");
+  await b.click("[data-top='dress']");
+  await b.click("[data-hat='beret']");
+  await b.click("button.primary");
+  await b.waitForSelector(".minimap", { timeout: 60000 });
+  const a = await open("관찰");
+  const bId = await selfId(b);
+  const seen = await a.evaluate((id) => window.__mvDebug.players?.()[id]?.outfit ?? null, bId);
+  check(seen?.top === "dress" && seen?.hat === "beret", "clothes picked on the join screen are what others see", JSON.stringify(seen));
+  check((await style(a)) === "real" && (await a.textContent(".toon-btn")).includes("사실적"), "realistic avatars by default");
   await a.click(".toon-btn");
   await a.waitForTimeout(800);
-  check((await a.evaluate(() => window.__mvDebug.toon())) === false, "and switches back");
+  check((await style(a)) === "toon" && (await a.textContent(".toon-btn")).includes("웹툰"), "the button switches to webtoon");
+  await a.click(".toon-btn");
+  await a.waitForTimeout(800);
+  check((await style(a)) === "cute" && (await a.textContent(".toon-btn")).includes("애니풍"), "and then to cute anime style");
+  const head = await a.evaluate(() => (window.__mvHumans || []).slice(-1)[0]?.scene.getObjectByName("mixamorigHead")?.scale.x ?? 0);
+  check(head > 1.3, "cute style: big round heads", `${head}`);
+  check((await style(b)) === "real", "styles are per viewer (the other player still sees realistic)");
+  await a.reload();
+  await a.fill("#nick", "관찰2");
+  await a.click("button.primary");
+  await a.waitForSelector(".minimap", { timeout: 60000 });
+  check((await style(a)) === "cute", "the style is remembered after reloading");
+  await a.click(".toon-btn");
+  await a.waitForTimeout(800);
+  check((await style(a)) === "real", "and cycles back to realistic");
   await closeAll();
 }
 

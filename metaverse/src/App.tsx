@@ -11,8 +11,9 @@ import Chat from "./Chat";
 import Joystick from "./Joystick";
 import { VoiceChat } from "./voice";
 import Minimap from "./Minimap";
+import { HATS, TOPS } from "../shared/outfits.js";
 import ViewPad from "./ViewPad";
-import { setToon, toonOn, useToon } from "./toon";
+import { STYLES, nextStyle, toonOn, useAvatarStyle, avatarStyle } from "./toon";
 import { MuseumInfo } from "./museum/Museum";
 
 type JoinAck = { ok: true; selfId: string; now: number; wallet?: number; players: Player[] } | { ok: false; error: string };
@@ -33,16 +34,28 @@ export default function App() {
     }
   });
   const [color, setColor] = useState(COLORS[0]);
+  // clothes for the join screen ("auto" lets the server pick), remembered in this browser
+  const [outfit, setOutfit] = useState<{ top: string; hat: string }>(() => {
+    try {
+      const o = JSON.parse(localStorage.getItem("mv:outfit") ?? "null");
+      if (o && typeof o.top === "string" && typeof o.hat === "string") return o;
+    } catch {
+      /* storage unavailable */
+    }
+    return { top: "auto", hat: "auto" };
+  });
   const [joined, setJoined] = useState(false);
   const [error, setError] = useState("");
   const [connected, setConnected] = useState(false);
   const [selfId, setSelfId] = useState("");
   const [players, setPlayers] = useState<Record<string, Player>>({});
+  const playersRef = useRef(players);
+  playersRef.current = players;
   const [selfStart, setSelfStart] = useState<Player | null>(null);
   const [chat, dispatchChat] = useReducer(chatReducer, initialChat);
   const [nearCount, setNearCount] = useState(0);
   const [bubbles, setBubbles] = useState<Record<string, Bubble>>({});
-  const joinInfo = useRef<{ name: string; color: string } | null>(null);
+  const joinInfo = useRef<{ name: string; color: string; outfit: { top: string; hat: string } } | null>(null);
   const [voiceMode, setVoiceMode] = useState<VoiceMode>("off");
   const [voiceError, setVoiceError] = useState("");
   const [speaking, setSpeaking] = useState<Set<string>>(() => new Set());
@@ -55,7 +68,7 @@ export default function App() {
   const [cafeActions, setCafeActions] = useState<CafeAction[]>([]);
   const [menuOpen, setMenuOpen] = useState(false);
   const [wallet, setWallet] = useState(CAFE.wallet);
-  const toon = useToon();
+  const avStyle = useAvatarStyle();
   const [cafeMsg, setCafeMsg] = useState("");
   const talkCount = useRef<number[]>(NPCS.map(() => 0));
 
@@ -217,8 +230,13 @@ export default function App() {
     } catch {
       /* storage unavailable */
     }
+    try {
+      localStorage.setItem("mv:outfit", JSON.stringify(outfit));
+    } catch {
+      /* storage unavailable */
+    }
     setError("");
-    joinInfo.current = { name: n, color };
+    joinInfo.current = { name: n, color, outfit };
     if (socket.connected) doJoin();
     else socket.connect();
   };
@@ -347,7 +365,9 @@ export default function App() {
       pos: () => ({ ...selfPos }),
       rides: () => Object.fromEntries(rides),
       zoom: () => view.zoom,
-      toon: () => toonOn(), // webtoon style for avatars (this browser)
+      toon: () => toonOn(), // avatars not realistic (webtoon or cute), this browser
+      style: () => avatarStyle(),
+      players: () => playersRef.current, // everyone as this client knows them (outfits etc.)
       joy: () => ({ ...joyUi, el: !!document.querySelector(".joystick") }), // floating thumb joystick
       view: () => ({ yaw: view.yaw, pitch: view.pitch, zoom: view.zoom }), // camera turn / tilt / zoom
       order: () => ({ ...moveOrder }),
@@ -397,7 +417,7 @@ export default function App() {
       <div className="join">
         <form className="card" onSubmit={submitJoin}>
           <h1>Jerom World</h1>
-          <p className="muted">🏫 한빛초등학교 운동장에서 친구들을 만나 보세요. 닉네임과 색상을 고르고 입장하면 실시간으로 대화할 수 있습니다.</p>
+          <p className="muted">🏫 한빛초등학교 운동장에서 친구들을 만나 보세요. 닉네임·색상·옷을 고르고 입장하면 실시간으로 대화할 수 있습니다.</p>
           <label htmlFor="nick">닉네임</label>
           <input
             id="nick"
@@ -422,11 +442,29 @@ export default function App() {
               />
             ))}
           </div>
+          <span className="label">옷</span>
+          <div className="outfits" role="radiogroup" aria-label="옷">
+            {[{ id: "auto", name: "자동", icon: "🎲" }, ...TOPS].map((t) => (
+              <button key={t.id} type="button" role="radio" aria-checked={outfit.top === t.id} data-top={t.id} className={outfit.top === t.id ? "outfit on" : "outfit"} onClick={() => setOutfit((o) => ({ ...o, top: t.id }))}>
+                <span aria-hidden>{t.icon}</span>
+                {t.name}
+              </button>
+            ))}
+          </div>
+          <span className="label">모자</span>
+          <div className="outfits" role="radiogroup" aria-label="모자">
+            {[{ id: "auto", name: "자동", icon: "🎲" }, ...HATS].map((h) => (
+              <button key={h.id} type="button" role="radio" aria-checked={outfit.hat === h.id} data-hat={h.id} className={outfit.hat === h.id ? "outfit on" : "outfit"} onClick={() => setOutfit((o) => ({ ...o, hat: h.id }))}>
+                <span aria-hidden>{h.icon}</span>
+                {h.name}
+              </button>
+            ))}
+          </div>
           {error && <p className="error">{error}</p>}
           <button className="primary" type="submit" disabled={!name.trim() || (joinInfo.current !== null && !joined)}>
             {joinInfo.current !== null && !joined ? "접속 중…" : "입장하기"}
           </button>
-          <p className="muted small">이동: WASD / 방향키 · 채팅: Enter · 모바일: 오른쪽 아래 조이스틱 · 음성: 🎙️ 버튼 · 초록 매트를 밟으면 건물 안으로</p>
+          <p className="muted small">이동: WASD / 방향키 · 채팅: Enter · 모바일: 화면 아래쪽을 엄지로 밀기 · 음성: 🎙️ 버튼 · 초록 매트를 밟으면 건물 안으로</p>
         </form>
       </div>
     );
@@ -521,8 +559,8 @@ export default function App() {
       <div className="hud-top">
         <span className={connected ? "dot ok" : "dot"} />
         {connected ? `접속자 ${list.length}명` : "재연결 중…"}
-        <button type="button" className={toon ? "mini toon-btn on" : "mini toon-btn"} aria-pressed={toon} onClick={() => setToon(!toon)} title="아바타를 웹툰 스타일로">
-          🎨 웹툰 {toon ? "켜짐" : "꺼짐"}
+        <button type="button" className={avStyle !== "real" ? "mini toon-btn on" : "mini toon-btn"} onClick={nextStyle} title="아바타 그림 스타일: 사실적 → 웹툰 → 애니풍">
+          🎨 {STYLES.find((s) => s.id === avStyle)?.label}
         </button>
         <details className="roster">
           <summary>목록</summary>

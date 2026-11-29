@@ -3,30 +3,42 @@
 import { useSyncExternalStore } from "react";
 import * as THREE from "three";
 
-const KEY = "mv-toon";
-const read = () => {
+/** Avatar drawing style: realistic, webtoon (cel + ink) or cute anime (chibi, pastel, soft lines). */
+export type AvatarStyle = "real" | "toon" | "cute";
+export const STYLES: { id: AvatarStyle; label: string }[] = [
+  { id: "real", label: "사실적" },
+  { id: "toon", label: "웹툰" },
+  { id: "cute", label: "애니풍" },
+];
+const KEY = "mv-style";
+const read = (): AvatarStyle => {
   try {
-    return localStorage.getItem(KEY) === "1";
+    const v = localStorage.getItem(KEY);
+    if (v === "toon" || v === "cute" || v === "real") return v;
+    return localStorage.getItem("mv-toon") === "1" ? "toon" : "real"; // the earlier on/off switch
   } catch {
-    return false;
+    return "real";
   }
 };
-let on = read();
+let style: AvatarStyle = read();
 const listeners = new Set<() => void>();
-export const toonOn = () => on;
-export function setToon(v: boolean) {
-  on = v;
+export const avatarStyle = () => style;
+export const toonOn = () => style !== "real";
+export function setAvatarStyle(v: AvatarStyle) {
+  style = v;
   try {
-    localStorage.setItem(KEY, v ? "1" : "0");
+    localStorage.setItem(KEY, v);
   } catch {
     /* private mode: just this visit */
   }
   listeners.forEach((f) => f());
 }
-export function useToon() {
+/** Next style for the top-bar button. */
+export const nextStyle = () => setAvatarStyle(STYLES[(STYLES.findIndex((s) => s.id === style) + 1) % STYLES.length].id);
+export function useAvatarStyle() {
   return useSyncExternalStore(
     (f) => (listeners.add(f), () => void listeners.delete(f)),
-    () => on,
+    () => style,
   );
 }
 
@@ -40,20 +52,30 @@ export function toonRamp() {
   }
   return ramp;
 }
+let softRamp: THREE.DataTexture | null = null;
+/** Cute style: four gentle bands, never dark (watercolour-like). */
+export function softToonRamp() {
+  if (!softRamp) {
+    softRamp = new THREE.DataTexture(new Uint8Array([185, 215, 238, 255]), 4, 1, THREE.RedFormat);
+    softRamp.minFilter = softRamp.magFilter = THREE.NearestFilter;
+    softRamp.needsUpdate = true;
+  }
+  return softRamp;
+}
 
 /**
  * Ink outline for a skinned mesh: a back-face copy pushed out along the (skinned) normals, sharing
  * the geometry and skeleton, so it bends with the body. `width` is in the mesh's own units.
  */
-export function inkOutline(m: THREE.SkinnedMesh, width: number) {
-  const mat = new THREE.MeshBasicMaterial({ color: "#151515", side: THREE.BackSide });
+export function inkOutline(m: THREE.SkinnedMesh, width: number, color = "#151515") {
+  const mat = new THREE.MeshBasicMaterial({ color, side: THREE.BackSide });
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.inkWidth = { value: width };
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", "#include <common>\nuniform float inkWidth;")
       .replace("#include <skinning_vertex>", "#include <skinning_vertex>\ntransformed += normalize(objectNormal) * inkWidth;");
   };
-  mat.customProgramCacheKey = () => `ink-${width}`;
+  mat.customProgramCacheKey = () => `ink-${width}-${color}`;
   const o = new THREE.SkinnedMesh(m.geometry, mat);
   o.bind(m.skeleton, m.bindMatrix);
   o.frustumCulled = false;
@@ -63,8 +85,8 @@ export function inkOutline(m: THREE.SkinnedMesh, width: number) {
 }
 
 /** Ink shell for a plain mesh (hair): a slightly bigger back-face copy. */
-export function inkShell(m: THREE.Mesh, grow = 1.08) {
-  const o = new THREE.Mesh(m.geometry, new THREE.MeshBasicMaterial({ color: "#151515", side: THREE.BackSide }));
+export function inkShell(m: THREE.Mesh, grow = 1.08, color = "#151515") {
+  const o = new THREE.Mesh(m.geometry, new THREE.MeshBasicMaterial({ color, side: THREE.BackSide }));
   o.position.copy(m.position);
   o.rotation.copy(m.rotation);
   o.scale.copy(m.scale).multiplyScalar(grow);
