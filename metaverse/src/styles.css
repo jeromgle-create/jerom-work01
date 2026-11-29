@@ -328,3 +328,5 @@ button, input { font: inherit; color: inherit; }
 }
 .museum-card.phone { left: 12px; right: 12px; width: auto; top: 110px; bottom: auto; max-height: 64vh; }
 .museum-close { position: absolute; right: 8px; top: 8px; z-index: 2; border: 0; border-radius: 999px; width: 30px; height: 30px; background: rgba(0, 0, 0, 0.45); color: #fff; cursor: pointer; }
+.toon-btn { white-space: nowrap; }
+.toon-btn.on { background: #ffd166; color: #2b2b2b; border-color: transparent; font-weight: 700; }

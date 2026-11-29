@@ -9,6 +9,7 @@ import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js"
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { ARM, hands, type ArmPose } from "./hands";
+import { inkOutline, inkShell, toonRamp, useToon } from "./toon";
 
 const E = new THREE.Euler();
 const QA = new THREE.Quaternion();
@@ -72,10 +73,11 @@ const hash = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) |
  * own normalised coordinates: y = height, x = arm span in the T-pose): head and hands skin, upper
  * body the shirt (player colour), legs trousers, feet shoes.
  */
-function outfitMaterial(src: THREE.MeshStandardMaterial, geo: THREE.BufferGeometry, c: { skin: string; shirt: string; pants: string; shoes: string }, joints: boolean) {
+function outfitMaterial(src: THREE.MeshStandardMaterial, geo: THREE.BufferGeometry, c: { skin: string; shirt: string; pants: string; shoes: string }, joints: boolean, toon = false) {
   geo.computeBoundingBox();
   const bb = geo.boundingBox!;
-  const mat = new THREE.MeshStandardMaterial({ roughness: joints ? 0.5 : 0.75, metalness: 0 });
+  // webtoon: flat cel bands instead of smooth shading (same clothes painting below)
+  const mat = toon ? new THREE.MeshToonMaterial({ gradientMap: toonRamp() }) : new THREE.MeshStandardMaterial({ roughness: joints ? 0.5 : 0.75, metalness: 0 });
   mat.name = src.name;
   const u = {
     bbMin: { value: bb.min.clone() },
@@ -84,7 +86,8 @@ function outfitMaterial(src: THREE.MeshStandardMaterial, geo: THREE.BufferGeomet
     cShirt: { value: new THREE.Color(c.shirt) },
     cPants: { value: new THREE.Color(c.pants) },
     cShoes: { value: new THREE.Color(c.shoes) },
-    shade: { value: joints ? 0.86 : 1 }, // joint rings a little darker, like seams
+    // joint rings a little darker, like seams; cel shading gets no environment light: lift it
+    shade: { value: toon ? (joints ? 1.3 : 1.45) : joints ? 0.86 : 1 },
   };
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
@@ -107,12 +110,13 @@ function outfitMaterial(src: THREE.MeshStandardMaterial, geo: THREE.BufferGeomet
         diffuseColor.rgb = wear * shade;`,
       );
   };
-  mat.customProgramCacheKey = () => `outfit-${joints}`;
+  mat.customProgramCacheKey = () => `outfit-${joints}-${toon}`;
   return mat;
 }
 
 function HumanModel({ color, riding, arm, hand, seed = "" }: Props) {
   const model = useLoader(GLTFLoader, URL, withMeshopt) as GLTF;
+  const toon = useToon();
   const root = useRef<THREE.Group>(null);
 
   const { scene, scale } = useMemo(() => {
@@ -122,18 +126,26 @@ function HumanModel({ color, riding, arm, hand, seed = "" }: Props) {
     const scale = HEIGHT / Math.max(0.01, box.max.y - box.min.y);
     const h = hash(seed);
     const look = { skin: SKIN[h % SKIN.length], shirt: color, pants: PANTS[(h >>> 3) % PANTS.length], shoes: "#f2f2f0", hair: HAIR[(h >>> 6) % HAIR.length] };
+    const inks: [THREE.Object3D, THREE.Object3D][] = [];
     scene.traverse((o) => {
       const m = o as THREE.SkinnedMesh;
       if (!m.isMesh) return;
       m.castShadow = true;
       m.frustumCulled = false; // skinned bounds don't follow the animation
       const src = m.material as THREE.MeshStandardMaterial;
-      m.material = outfitMaterial(src, m.geometry, look, /Joints/i.test(src.name));
+      m.material = outfitMaterial(src, m.geometry, look, /Joints/i.test(src.name), toon);
+      if (toon && m.isSkinnedMesh) {
+        // ink width as a share of the body height in the mesh's own units (the rig's units vary)
+        m.geometry.computeBoundingBox();
+        const gb = m.geometry.boundingBox!;
+        inks.push([m.parent!, inkOutline(m, (gb.max.y - gb.min.y) * 0.006)]);
+      }
     });
+    for (const [parent, ink] of inks) parent.add(ink);
     // Hair and a face on the head bone (bone units are centimetres: the rig is scaled by 0.01).
     const head = scene.getObjectByName("mixamorigHead");
     if (head) {
-      const hairMat = new THREE.MeshStandardMaterial({ color: look.hair, roughness: 0.85 });
+      const hairMat = toon ? new THREE.MeshToonMaterial({ color: look.hair, gradientMap: toonRamp() }) : new THREE.MeshStandardMaterial({ color: look.hair, roughness: 0.85 });
       const hair = new THREE.Mesh(new THREE.SphereGeometry(12.6, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.56), hairMat);
       hair.position.set(0, 12.8, -1.4);
       hair.scale.set(1, 0.95, 1.08);
@@ -143,15 +155,27 @@ function HumanModel({ color, riding, arm, hand, seed = "" }: Props) {
       fringe.rotation.y = Math.PI; // fringe over the forehead (front = +z)
       const eyeMat = new THREE.MeshStandardMaterial({ color: "#1b1b1b", roughness: 0.3 });
       const eyes = [-3.3, 3.3].map((x) => {
-        const e = new THREE.Mesh(new THREE.SphereGeometry(1.5, 12, 8), eyeMat);
+        const e: THREE.Mesh = new THREE.Mesh(new THREE.SphereGeometry(1.5, 12, 8), eyeMat as THREE.Material);
         e.position.set(x * 1.25, 11.2, 13.6);
         e.scale.set(1, 1.25, 0.6);
         return e;
       });
+      if (toon) {
+        // webtoon eyes: big, with a white sparkle; ink line around the hair
+        const white = new THREE.MeshBasicMaterial({ color: "#ffffff" });
+        for (const e of eyes) {
+          e.scale.set(1.45, 1.9, 0.6);
+          e.material = new THREE.MeshBasicMaterial({ color: "#141414" });
+          const glint = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 6), white);
+          glint.position.set(0.45, 0.55, 0.9);
+          e.add(glint);
+        }
+        head.add(inkShell(hair, 1.06));
+      }
       head.add(hair, fringe, ...eyes);
     }
     return { scene, scale };
-  }, [model, color, seed]);
+  }, [model, color, seed, toon]);
 
   const mixer = useMemo(() => new THREE.AnimationMixer(scene), [scene]);
   const actions = useMemo(() => {
