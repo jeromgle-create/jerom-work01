@@ -48,3 +48,9 @@ rendering runs at a few fps: give generous timeouts and use debug teleports to r
   teleport-free smoke test (join, walk, chat, map, zoom, "teleport hook absent").
 - Re-run against the production URL after each deploy (through a proxy: launch with
   `proxy: { server: HTTPS_PROXY }` and `ignoreHTTPSErrors`). Test users are visible to real users.
+- Position checks on moving rides: a software-rendered page can be a couple of seconds behind, so allow
+  about speed × 2–3 s of error (a 5 m/s train needs ~14 m), and start riders right next to the boarding
+  mat so both make the shared departure wait.
+- Buttons pressed right after joining can time out in `page.click` while the page builds every avatar:
+  press them with `element.click()` in `page.evaluate` and wait for the resulting state instead.
+
