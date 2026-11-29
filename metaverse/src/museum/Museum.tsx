@@ -2,6 +2,7 @@
 // room builder in Interior.tsx), small ones under a glass case. Models load only in the museum and
 // each on its own, so a slow file never holds up the rest.
 import { Suspense, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import * as THREE from "three";
@@ -100,17 +101,24 @@ function CloseUpModel({ id }: { id: string }) {
     camera.near = r / 100;
     camera.far = r * 50;
     (camera as THREE.PerspectiveCamera).updateProjectionMatrix();
-    controls.minDistance = r * 0.6;
-    controls.maxDistance = r * 4;
+    controls.minDistance = r * 0.25; // close enough to see glaze cracks and inlay
+    controls.maxDistance = r * 5;
+    controls.zoomSpeed = 1.2;
     controls.update();
     return () => controls.dispose();
   }, [controls, camera, size, centre]);
   useFrame(() => controls.update());
+  // test builds: how far the close-up camera is from the artifact (zoom checks)
+  useEffect(() => {
+    if (import.meta.env.VITE_MV_DEBUG !== "1") return;
+    const w = window as unknown as { __mvCloseUp?: Record<string, () => number> };
+    (w.__mvCloseUp ??= {})[gl.domElement.closest(".museum-full") ? "big" : "card"] = () => camera.position.distanceTo(controls.target);
+  }, [camera, controls, gl]);
   return <primitive object={scene} />;
 }
-function CloseUp({ id }: { id: string }) {
+function CloseUp({ id, big, onExpand }: { id: string; big?: boolean; onExpand?: () => void }) {
   return (
-    <div className="museum-view">
+    <div className={big ? "museum-view big" : "museum-view"}>
       <Canvas key={id} dpr={[1, 1.5]} camera={{ fov: 35 }} gl={{ antialias: true }}>
         <hemisphereLight args={["#ffffff", "#5b524a", 1.5]} />
         <directionalLight position={[2, 3, 2]} intensity={2.2} />
@@ -119,7 +127,12 @@ function CloseUp({ id }: { id: string }) {
           <CloseUpModel id={id} />
         </Suspense>
       </Canvas>
-      <span className="museum-hint">손가락·마우스로 돌려 보기</span>
+      <span className="museum-hint">{big ? "한 손가락: 돌리기 · 두 손가락 벌리기/오므리기: 확대·축소" : "손가락·마우스로 돌려 보기 · 두 손가락으로 확대"}</span>
+      {onExpand && (
+        <button type="button" className="museum-expand" onClick={onExpand} aria-label="유물 크게 보기">
+          ⛶ 크게 보기
+        </button>
+      )}
     </div>
   );
 }
@@ -136,7 +149,8 @@ export function MuseumInfo() {
   // phones: a one-line button first (the lower screen is the thumb joystick), the card on a tap
   const phone = useMemo(() => !!window.matchMedia?.("(pointer: coarse)").matches, []);
   const [open, setOpen] = useState(false);
-  useEffect(() => setOpen(false), [near]);
+  const [full, setFull] = useState(false); // the 3D close-up over the whole screen
+  useEffect(() => (setOpen(false), setFull(false)), [near]);
   useEffect(() => {
     const id = setInterval(() => {
       let best: Exhibit | null = null;
@@ -163,7 +177,20 @@ export function MuseumInfo() {
           ✕
         </button>
       )}
-      <CloseUp id={near.id} />
+      <CloseUp id={near.id} onExpand={() => setFull(true)} />
+      {full &&
+        createPortal(
+          <div className="museum-full" role="dialog" aria-label={`${near.name} 크게 보기`}>
+            <div className="museum-full-head">
+              <b>{near.name}</b>
+              <button type="button" className="museum-full-close" onClick={() => setFull(false)} aria-label="크게 보기 닫기">
+                ✕ 닫기
+              </button>
+            </div>
+            <CloseUp id={near.id} big />
+          </div>,
+          document.body,
+        )}
       <h3>{near.name}</h3>
       <p className="museum-facts">
         {[near.era.replace("한국 - ", ""), near.material, near.size, near.designation].filter(Boolean).join(" · ")}

@@ -325,6 +325,15 @@ button, input { font: inherit; color: inherit; }
 .museum-src a { color: var(--accent); }
 .museum-view { position: relative; height: 190px; margin: -4px -6px 8px; border-radius: 10px; overflow: hidden; background: radial-gradient(circle at 50% 40%, #4b4540, #1d1a17); touch-action: none; }
 .museum-view canvas { display: block; }
+.museum-expand {
+  position: absolute; left: 8px; top: 8px; z-index: 2; border: 0; border-radius: 10px; padding: 6px 10px; min-height: 34px;
+  background: rgba(255, 255, 255, 0.88); color: #1d1a17; font-weight: 700; font-size: 0.82rem; cursor: pointer;
+}
+.museum-full { position: fixed; inset: 0; z-index: 70; background: #15120f; display: flex; flex-direction: column; }
+.museum-full-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; color: #fff; }
+.museum-full-head b { flex: 1; font-size: 1rem; }
+.museum-full-close { border: 0; border-radius: 10px; padding: 8px 14px; min-height: 40px; background: var(--accent); color: #fff; font-weight: 700; cursor: pointer; }
+.museum-view.big { flex: 1; height: auto !important; margin: 0; border-radius: 0; }
 .museum-hint { position: absolute; left: 8px; bottom: 6px; font-size: 0.7rem; color: rgba(255, 255, 255, 0.7); pointer-events: none; }
 @media (pointer: coarse) { .museum-view { height: 150px; } .museum-card { max-height: 48vh; } }
 .museum-pill {

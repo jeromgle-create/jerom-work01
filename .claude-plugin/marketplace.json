@@ -17,7 +17,7 @@
       "name": "browser-metaverse",
       "source": "./plugins/browser-metaverse",
       "description": "브라우저 3D 멀티플레이 메타버스를 처음부터 만드는 방법 (동기화·채팅·음성·탈것·카페·박물관·아바타·테스트·배포)",
-      "version": "1.0.1"
+      "version": "1.0.2"
     }
   ]
 }
