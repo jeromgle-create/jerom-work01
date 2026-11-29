@@ -346,3 +346,11 @@ button that opens the same view full screen through a portal on `document.body`:
 Let it zoom close (minDistance about a quarter of the object size) so glaze, inlay and folds show.
 Check it with CDP two-finger touch events and a test-build hook that reports the camera distance.
 
+### One place, several doors; renaming the world
+Let a door list hold more than one entrance into the same building (e.g. a museum reached from the park
+and straight from the school field): the first owns the wall exit, each extra door adds its own enter mat
+outside and a "back" mat inside that returns to where it came from, so people can leave either way.
+Share the gate model between zones as one component with its colliders. Keep the school / world name in
+one constant that every sign and label reads; only signs baked into images (made in a design tool) need
+re-exporting when it changes. Keep emoji out of canvas-texture sign text.
+
