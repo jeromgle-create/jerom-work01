@@ -1,5 +1,5 @@
 // 서울대공원-inspired park next to the school (its own zone). A simplified reinterpretation, not
-// an accurate map: entrance plaza and elephant-train stop (south), lake with the train loop and the
+// an accurate map: entrance plaza (south), lake with the loop train road and the
 // sky lift (center), zoo (north-east), rose garden and greenhouse (west), campsite (south-west),
 // lawn (south-east), mountains beyond. Everything here is in park-local coordinates.
 import { useLayoutEffect, useMemo, useRef } from "react";
@@ -687,8 +687,8 @@ function Grounds({ dark }: { dark: boolean }) {
     out.push({ p: [0, 0.6, -HD - 0.5], s: [2 * HW + 2, 1.2, 1], c: "#2d6a4f" }, { p: [-HW - 0.5, 0.6, 0], s: [1, 1.2, 2 * HD + 2], c: "#2d6a4f" }, { p: [HW + 0.5, 0.6, 0], s: [1, 1.2, 2 * HD + 2], c: "#2d6a4f" });
     // ride / exit mats
     const mat = (r: [number, number, number, number], c: string) => out.push({ p: [(r[0] + r[1]) / 2, 0.03, (r[2] + r[3]) / 2], s: [r[1] - r[0], 0.02, r[3] - r[2]], c });
-    for (const [i, r] of PARK_RIDES.entries()) {
-      const y = i === 1 ? 0.13 : 0.03; // lift mats lie on the station platform
+    for (const r of PARK_RIDES) {
+      const y = r.name === "스카이리프트" ? 0.13 : 0.03; // lift mats lie on the station platform
       for (const m of [r.a.mat, r.b.mat] as [number, number, number, number][])
         out.push({ p: [(m[0] + m[1]) / 2, y, (m[2] + m[3]) / 2], s: [m[1] - m[0], 0.02, m[3] - m[2]], c: "#e09f3e" });
     }
@@ -723,7 +723,7 @@ function Grounds({ dark }: { dark: boolean }) {
 
 let roadDarkMat: THREE.Material | null = null;
 const roadDark = () => (roadDarkMat ??= worldMapped("pavers", 3, { color: "#6a665e" }));
-/** Smooth paved road for the elephant train around the lake. */
+/** Smooth paved road for the loop train around the lake. */
 function RingRoad({ dark }: { dark: boolean }) {
   const geo = useMemo(() => {
     const g = new THREE.RingGeometry(1 - 1.7 / 25.5, 1 + 1.7 / 25.5, 120, 1);
@@ -781,8 +781,6 @@ function Signs() {
       {s([-8.2, 1.6, 54.25], "매표소", "#ffffff", "#2a9d8f", 2)}
       {s([0, 1.6, 59.4], "▼ 한빛초등학교로 돌아가기", "#3bb273", "#ffffff", 4.6)}
       {s([-4.4, 1.7, 49.6], "◀ 국립중앙박물관 입장문", "#2f3e46", "#ffffff", 4)}
-      {s([12, 2.4, 53.2], "코끼리열차 타기 → 동물원 (8초 안에 친구도 함께)", "#e09f3e", "#ffffff", 6.4)}
-      {s([40, 2.4, -12.3], "코끼리열차 타기 → 정문 (8초 안에 친구도 함께)", "#e09f3e", "#ffffff", 6.2)}
       {s([-14, 5.6, 37.4], "스카이리프트 타기 → 동물원 정상 (2인승)", "#457b9d", "#ffffff", 5.6)}
       {s([64, 5.6, -43.2], "스카이리프트 타기 → 호숫가 (2인승)", "#457b9d", "#ffffff", 5)}
       {s([LAKE.x, 1.2, LAKE.z + LAKE.r + 1.2], "대공원 호수 · 둘레길", "#e0fbfc", "#1d3557", 4)}

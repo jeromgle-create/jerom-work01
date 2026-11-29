@@ -16,9 +16,9 @@ import { hands, type ArmPose } from "./hands";
 
 /** What the regulars wear (민지, 준호, 서연). */
 const NPC_OUTFITS = [
-  { top: "dress", hat: "beret" },
-  { top: "overalls", hat: "cap" },
-  { top: "hoodie", hat: "straw" },
+  { top: "dress", hat: "beret", hair: "long" },
+  { top: "overalls", hat: "cap", hair: "buzz" },
+  { top: "hoodie", hat: "straw", hair: "ponytail" },
 ];
 
 /** Height of a seated guest's group (Human lowers a seated body by 0.5 m). */
@@ -197,7 +197,7 @@ function Barista() {
   });
   return (
     <group ref={g} position={[CAFE.barista.x, 0, CAFE.barista.z]}>
-      <Human color="#f4f1ea" seed="barista" outfit={{ top: "tee", hat: "none" }} fallback={null} />
+      <Human color="#f4f1ea" seed="barista" outfit={{ top: "tee", hat: "none", hair: "bun" }} fallback={null} />
       {/* green apron */}
       <mesh position={[0, 1.0, 0.16]}>
         <boxGeometry args={[0.36, 0.55, 0.02]} />

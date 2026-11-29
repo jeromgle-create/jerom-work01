@@ -8,7 +8,7 @@ import { CAFE_MENU, CAFE_SEATS } from "../shared/layout.js";
 type P = { x: number; z: number };
 export const NPCS = [
   { name: "민지", color: "#d9576b", lines: ["안녕하세요! 여기 딸기라떼가 정말 맛있어요.", "저는 주말마다 여기 와요.", "호수 둘레길에 강아지도 있어요!"] },
-  { name: "준호", color: "#5e8c3a", lines: ["오늘 날씨 좋네요.", "코끼리열차 타 봤어요?", "쿠키가 금방 나와서 좋아요."] },
+  { name: "준호", color: "#5e8c3a", lines: ["오늘 날씨 좋네요.", "호수 순환열차 타 봤어요?", "쿠키가 금방 나와서 좋아요."] },
   { name: "서연", color: "#e3b23c", lines: ["반가워요!", "잔디광장에서 돗자리 펴고 놀았어요.", "레모네이드 추천해요."] },
 ];
 export const NPC_CYCLE = 180_000; // ms; NPC i starts i·60 s later, so only one sits at a time

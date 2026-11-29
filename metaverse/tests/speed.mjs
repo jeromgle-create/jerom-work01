@@ -90,14 +90,15 @@ try {
 
   console.log("\n# rides: the server places riders itself");
   a.corrections = [];
-  const lift = L.PORTALS.find((p) => p.kind === "ride" && p.ride === 1 && p.dir === "ab");
+  const LI = L.PARK_RIDES.findIndex((q) => q.name === "스카이리프트");
+  const lift = L.PORTALS.find((p) => p.kind === "ride" && p.ride === LI && p.dir === "ab");
   await walkTo(a, mid(lift).x, mid(lift).z);
-  const r = await new Promise((res) => a.s.emit("ride:start", { ride: 1, dir: "ab" }, res));
+  const r = await new Promise((res) => a.s.emit("ride:start", { ride: LI, dir: "ab" }, res));
   check(r?.ok, "boarded the sky lift");
   await wait(r.start - Date.now() + 6000); // 6 s after departure
   send(a, a.x + 200, a.z); // a cheating client reports somewhere else
   await wait(300);
-  const p = L.seatPose(1, "ab", (Date.now() - 150 - r.start) / L.RIDES[1].duration, r.seat);
+  const p = L.seatPose(LI, "ab", (Date.now() - 150 - r.start) / L.RIDES[LI].duration, r.seat);
   check(Math.hypot(a.server.x - p.x, a.server.z - p.z) < 3, "while riding, the server keeps the rider on the lift", `${round(Math.hypot(a.server.x - p.x, a.server.z - p.z))} m from the chair`);
   await new Promise((res) => {
     a.s.on("ride", (m) => m.id === a.id && m.ride === null && res());

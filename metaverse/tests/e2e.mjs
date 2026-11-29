@@ -84,13 +84,14 @@ if (on("stairs")) {
 }
 
 if (on("rides")) {
-  console.log("\n# rides: two friends share one train car; a late rider gets the next train");
+  console.log("\n# rides: two friends share one lake loop train car and come back to the stop");
+  const TS = L.PARK_RIDES.find((r) => r.name === "호수 순환열차").a; // its stop (mat, land)
   const a = await open("승객1");
   const b = await open("승객2");
   const board = async (p, x, z) => {
     await teleport(p, x, z);
     // the first frame in the park builds it: wait until we are really there before walking
-    await p.waitForFunction(([x, z]) => Math.hypot(window.__mvDebug.pos().x - x, window.__mvDebug.pos().z - z) < 1, [x, z], { timeout: 30000 });
+    await p.waitForFunction(([x, z]) => Math.hypot(window.__mvDebug.pos().x - x, window.__mvDebug.pos().z - z) < 1, [x, z], { timeout: 60000 });
     await p.mouse.click(550, 220);
     await p.keyboard.down("w");
     await p.waitForFunction(() => !!window.__mvDebug.rides()[window.__mvVoice.selfId], null, { timeout: 30000 });
@@ -100,7 +101,9 @@ if (on("rides")) {
   };
   // Both walk onto the stop at the same time (boarding one after the other can miss the 8 s wait
   // when software rendering is slow).
-  const [ra, rb] = await Promise.all([board(a, P + 12, 56.4), board(b, P + 12.5, 56.4)]);
+  // start just south of the stop's mat and walk north onto it
+  const mx = (TS.mat[0] + TS.mat[1]) / 2;
+  const [ra, rb] = await Promise.all([board(a, P + mx - 0.4, TS.mat[3] + 1.6), board(b, P + mx + 0.4, TS.mat[3] + 1.6)]);
   check(ra.vehicle === rb.vehicle && ra.start === rb.start && ra.seat !== rb.seat, "same train, same departure, different seats", `${ra.vehicle} seats ${ra.seat}/${rb.seat}`);
   check([ra.hud, rb.hud].some((h) => h.includes("출발까지")), "HUD shows the departure countdown", `${ra.hud} / ${rb.hud}`);
   await a.waitForFunction((s) => Date.now() > s + 4000, ra.start, { timeout: 30000 });
@@ -120,9 +123,9 @@ if (on("rides")) {
   const eb = L.seatPose(rb.ride, rb.dir, u0, rb.seat);
   const gap = Math.hypot(ea.x - eb.x, ea.z - eb.z);
   check(L.seatCar(ra.ride, ra.seat) === L.seatCar(rb.ride, rb.seat) && gap < 1.5 && da < 8 && db < 8, "riding side by side (same car)", `car ${L.seatCar(ra.ride, ra.seat)}/${L.seatCar(rb.ride, rb.seat)}, seats ${gap.toFixed(2)} m apart, off the path ${da.toFixed(1)}/${db.toFixed(1)} m`);
-  for (const p of [a, b]) await p.waitForFunction(() => !window.__mvDebug.rides()[window.__mvVoice.selfId], null, { timeout: 40000 });
+  for (const p of [a, b]) await p.waitForFunction(() => !window.__mvDebug.rides()[window.__mvVoice.selfId], null, { timeout: 90000 });
   const end = await pos(a);
-  check(L.zoneAt(end.x) === "park" && end.z < 0, "both stepped off at the zoo stop");
+  check(Math.hypot(end.x - (P + TS.land[0]), end.z - TS.land[1]) < 3, "both stepped off back at the stop", `${(end.x - P).toFixed(1)},${end.z.toFixed(1)}`);
   await closeAll();
 }
 
@@ -387,15 +390,22 @@ if (on("toon")) {
   await b.fill("#nick", "원피스");
   await b.click("[data-top='dress']");
   await b.click("[data-hat='beret']");
+  await b.click("[data-hair='twin']");
   await b.click("button.primary");
   await b.waitForSelector(".minimap", { timeout: 60000 });
   const a = await open("관찰");
   const bId = await selfId(b);
   const seen = await a.evaluate((id) => window.__mvDebug.players?.()[id]?.outfit ?? null, bId);
-  check(seen?.top === "dress" && seen?.hat === "beret", "clothes picked on the join screen are what others see", JSON.stringify(seen));
+  check(seen?.top === "dress" && seen?.hat === "beret" && seen?.hair === "twin", "clothes picked on the join screen are what others see", JSON.stringify(seen));
   check((await style(a)) === "real" && (await a.textContent(".toon-btn")).includes("사실적"), "realistic avatars by default");
   const face = await a.evaluate(() => (window.__mvHumans || []).slice(-1)[0]?.scene.getObjectByName("mixamorigHead")?.children.filter((c) => c.name === "nose" || c.name === "mouth").length ?? 0);
   check(face === 2, "avatars have a nose and a mouth", `${face}`);
+  const zmin = await a.evaluate(async () => {
+    for (let i = 0; i < 30; i++) document.querySelector("canvas").dispatchEvent(new WheelEvent("wheel", { deltaY: -500, bubbles: true, cancelable: true }));
+    return window.__mvDebug.view().zoom;
+  });
+  check(zmin < 0.2, "the wheel zooms in close (faces and clothes)", `${zmin}`);
+  await a.evaluate(() => { for (let i = 0; i < 30; i++) document.querySelector("canvas").dispatchEvent(new WheelEvent("wheel", { deltaY: 300, bubbles: true, cancelable: true })); });
   const sleeves = await a.evaluate(() => (window.__mvHumans || []).slice(-1)[0]?.scene.getObjectByName("mixamorigLeftArm")?.children.filter((c) => c.isMesh).length ?? 0);
   check(sleeves > 0, "clothes are a layer over the arms (joints covered)", `${sleeves}`);
   await a.click(".toon-btn");

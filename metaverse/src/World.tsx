@@ -301,13 +301,21 @@ function LocalPlayer({ start, onZone }: { start: Player; onZone: (z: ZoneId) => 
     const zr = ZONE_RECTS.find((r) => r.id === z) ?? ZONE_RECTS[0];
     pan.x = THREE.MathUtils.clamp(pan.x, zr.minX - pos.current.x, zr.maxX - pos.current.x);
     pan.z = THREE.MathUtils.clamp(pan.z, zr.minZ - pos.current.z, zr.maxZ - pos.current.z);
-    const camTarget = pos.current.clone().addScaledVector(orbit(cam.offset), view.zoom); // pinch / wheel zoom
+    // pinch / wheel zoom; close in (zoom < 1) the camera also comes down to face height
+    // (never nearer than 1.8 m, whatever the place's camera distance)
+    const zMin = Math.max(ZOOM_MIN, 1.8 / cam.offset.length());
+    const zoomNow = Math.max(view.zoom, zMin);
+    const camTarget = pos.current.clone().addScaledVector(orbit(cam.offset), zoomNow);
+    const near = zMin < 1 ? THREE.MathUtils.clamp((1 - zoomNow) / (1 - zMin), 0, 1) : 0;
+    camTarget.y += near * 1.1;
     camTarget.x += pan.x;
     camTarget.z += pan.z;
     if (view.dragging) camera.position.copy(camTarget); // follow the finger exactly while dragging
     else camera.position.lerp(camTarget, Math.min(1, dt * 5));
     // aim a little ahead of the player, in the direction the camera faces
-    camera.lookAt(pos.current.x + pan.x - Math.sin(view.yaw) * cam.ahead, pos.current.y + cam.lookY, pos.current.z + pan.z - Math.cos(view.yaw) * cam.ahead);
+    // (close in: at the chest, not far ahead)
+    const ahead = cam.ahead * (1 - near);
+    camera.lookAt(pos.current.x + pan.x - Math.sin(view.yaw) * ahead, pos.current.y + THREE.MathUtils.lerp(cam.lookY, 1.35, near), pos.current.z + pan.z - Math.cos(view.yaw) * ahead);
     if (g) placeLabel(start.id, g, camera, size.width, size.height);
 
     const now = performance.now();

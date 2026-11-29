@@ -132,8 +132,8 @@ export const ZONE_DOORS = [
   { floor: "M1", from: "park", label: "국립중앙박물관 입장", mat: { minX: 2400 - 15.2, maxX: 2400 - 11.8, minZ: 45.3, maxZ: 46.7 }, out: { x: 2400 - 13.5, z: 49.4, ry: 0 } },
 ];
 // ---------- park next to the school (separate zone) ----------
-// A simplified take on 서울대공원: entrance plaza with the elephant-train stop (south), lake with
-// the train loop and sky lift (center), zoo (north-east), rose garden and greenhouse (west),
+// A simplified take on 서울대공원: entrance plaza (south), lake with the loop train, swan boats
+// and sky lift (center), zoo (north-east), rose garden and greenhouse (west),
 // campsite and lawn (south-west / south-east). Local coordinates; world x = PARK.cx + x.
 export const PARK = { id: "park", cx: 2400, cz: 0, minX: 2330, maxX: 2470, minZ: -60, maxZ: 60, name: "서울대공원" };
 /** Mat just inside the school's main gate. */
@@ -143,7 +143,6 @@ const LOOP_STOP = { mat: [-4.4, -1.6, 28.6, 30], land: [0.6, 31.2] };
 const BOAT_DOCK = { mat: [6.6, 9.4, 20.7, 22], land: [11.2, 22.6] };
 /** Park quick-travel stations (local coords): stepping on a mat rides to the other end. */
 export const PARK_RIDES = [
-  { name: "코끼리열차", a: { mat: [10, 14, 53.5, 55], land: [12, 57] }, b: { mat: [38, 42, -12, -10.5], land: [40, -8] } },
   // Sky lift: board where the chairs leave each station (the mat is under the waiting chair) and
   // step off beside the line the chairs arrive on (see LIFT_LINE: up line on the left of a→b).
   // a = (-14, 37.5), b = (64, -46), left of a→b ≈ (0.73, 0.68), lines 1.1 m from the axis.
@@ -263,20 +262,13 @@ function polyline(pts) {
     return { x: x0 + (x1 - x0) * t, z: z0 + (z1 - z0) * t, ry: Math.atan2(x1 - x0, z1 - z0) };
   };
 }
-const TRAIN_PATH = (() => {
-  const pts = [[12, 51.5], [12, 44], [12, 34]];
-  // around the east side of the lake loop, from the south (a≈1.42) to the north-east (a≈-0.35)
-  for (let a = 1.42; a >= -0.35; a -= 0.08) pts.push([LAKE_LOOP.x + Math.cos(a) * LAKE_LOOP.rx, LAKE_LOOP.z + Math.sin(a) * LAKE_LOOP.rz]);
-  pts.push([38, -6], [40, -9.5]);
-  return polyline(pts);
-})();
 const LIFT_PATH = polyline([LIFT_LINE.a, LIFT_LINE.b]);
 /** Lake loop train: once all the way round the train road, from its stop back to it. */
 const LOOP_A0 = 1.95; // loop angle of the stop (south-west)
 const LOOP_PTS = (() => {
   const pts = [];
   for (let k = 0; k <= 160; k++) {
-    const a = LOOP_A0 - (k / 160) * Math.PI * 2; // same way round as the elephant train
+    const a = LOOP_A0 - (k / 160) * Math.PI * 2; // anticlockwise on the map
     pts.push([LAKE_LOOP.x + Math.cos(a) * LAKE_LOOP.rx, LAKE_LOOP.z + Math.sin(a) * LAKE_LOOP.rz]);
   }
   return pts;
@@ -298,7 +290,6 @@ const BOAT_PATH = polyline([
 // Shared vehicles: the first rider opens a vehicle that waits `boardWait` ms at the station; friends who
 // step on the same mat meanwhile take the next seats. Seats fill car by car, two per car.
 export const RIDES = [
-  { name: "코끼리열차", duration: 18000, vehicle: "train", sample: TRAIN_PATH, height: () => 0.3, capacity: 6, seatsPerCar: 2, boardWait: 8000 },
   {
     name: "스카이리프트",
     duration: 20000,

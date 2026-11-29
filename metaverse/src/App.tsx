@@ -11,7 +11,7 @@ import Chat from "./Chat";
 import Joystick from "./Joystick";
 import { VoiceChat } from "./voice";
 import Minimap from "./Minimap";
-import { HATS, TOPS } from "../shared/outfits.js";
+import { HAIRS, HATS, TOPS } from "../shared/outfits.js";
 import ViewPad from "./ViewPad";
 import { STYLES, nextStyle, toonOn, useAvatarStyle, avatarStyle } from "./toon";
 import { MuseumInfo } from "./museum/Museum";
@@ -35,14 +35,14 @@ export default function App() {
   });
   const [color, setColor] = useState(COLORS[0]);
   // clothes for the join screen ("auto" lets the server pick), remembered in this browser
-  const [outfit, setOutfit] = useState<{ top: string; hat: string }>(() => {
+  const [outfit, setOutfit] = useState<{ top: string; hat: string; hair: string }>(() => {
     try {
       const o = JSON.parse(localStorage.getItem("mv:outfit") ?? "null");
-      if (o && typeof o.top === "string" && typeof o.hat === "string") return o;
+      if (o && typeof o.top === "string" && typeof o.hat === "string") return { hair: "auto", ...o };
     } catch {
       /* storage unavailable */
     }
-    return { top: "auto", hat: "auto" };
+    return { top: "auto", hat: "auto", hair: "auto" };
   });
   const [joined, setJoined] = useState(false);
   const [error, setError] = useState("");
@@ -55,7 +55,7 @@ export default function App() {
   const [chat, dispatchChat] = useReducer(chatReducer, initialChat);
   const [nearCount, setNearCount] = useState(0);
   const [bubbles, setBubbles] = useState<Record<string, Bubble>>({});
-  const joinInfo = useRef<{ name: string; color: string; outfit: { top: string; hat: string } } | null>(null);
+  const joinInfo = useRef<{ name: string; color: string; outfit: { top: string; hat: string; hair: string } } | null>(null);
   const [voiceMode, setVoiceMode] = useState<VoiceMode>("off");
   const [voiceError, setVoiceError] = useState("");
   const [speaking, setSpeaking] = useState<Set<string>>(() => new Set());
@@ -448,6 +448,15 @@ export default function App() {
               <button key={t.id} type="button" role="radio" aria-checked={outfit.top === t.id} data-top={t.id} className={outfit.top === t.id ? "outfit on" : "outfit"} onClick={() => setOutfit((o) => ({ ...o, top: t.id }))}>
                 <span aria-hidden>{t.icon}</span>
                 {t.name}
+              </button>
+            ))}
+          </div>
+          <span className="label">머리 모양</span>
+          <div className="outfits" role="radiogroup" aria-label="머리 모양">
+            {[{ id: "auto", name: "자동", icon: "🎲" }, ...HAIRS].map((h) => (
+              <button key={h.id} type="button" role="radio" aria-checked={outfit.hair === h.id} data-hair={h.id} className={outfit.hair === h.id ? "outfit on" : "outfit"} onClick={() => setOutfit((o) => ({ ...o, hair: h.id }))}>
+                <span aria-hidden>{h.icon}</span>
+                {h.name}
               </button>
             ))}
           </div>

@@ -125,7 +125,7 @@ io.on("connection", (socket) => {
       voice: false,
       muted: false,
       group: null,
-      ride: null, // { ride, dir, start, vehicle, seat } while sitting in the elephant train or a lift chair
+      ride: null, // { ride, dir, start, vehicle, seat } while on a ride (loop train, lift chair, swan boat)
       // lawn cafe: seat index (or null) and order { item, readyAt, stage: "making"|"ready"|"held"|"placed", seat, left, sipUntil }
       cafe: { seat: null, order: null },
       wallet: CAFE.wallet, // cafe pocket money (only this player is told the amount)
