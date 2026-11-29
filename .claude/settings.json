@@ -1,0 +1,11 @@
+{
+  "extraKnownMarketplaces": {
+    "jerom-skills": {
+      "source": { "source": "github", "repo": "jeromgle-create/jerom-work01" }
+    }
+  },
+  "enabledPlugins": {
+    "browser-metaverse@jerom-skills": true,
+    "metaverse-cafe@jerom-skills": true
+  }
+}
