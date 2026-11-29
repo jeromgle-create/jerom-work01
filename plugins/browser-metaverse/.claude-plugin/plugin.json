@@ -1,0 +1,8 @@
+{
+  "name": "browser-metaverse",
+  "version": "1.0.0",
+  "description": "브라우저 3D 멀티플레이 메타버스(학교·박물관·공원)를 처음부터 만드는 방법: 실시간 동기화, 거리 채팅·음성, 탈것, 카페, 박물관 3D 유물, 아바타(무료 CC0 캐릭터 팩·그림 스타일), 테스트·배포",
+  "author": { "name": "jeromgle-create" },
+  "repository": "https://github.com/jeromgle-create/jerom-work01",
+  "keywords": ["threejs", "react-three-fiber", "metaverse", "multiplayer", "socket.io", "webrtc", "avatar"]
+}
