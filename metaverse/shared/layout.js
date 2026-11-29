@@ -5,7 +5,7 @@
 // Coordinates: x east, z south, 1 unit ≈ 1 m. The campus is the "outdoor" zone around the origin;
 // every building floor is its own zone far to the east, so distance alone keeps zones apart.
 
-export const SCHOOL_NAME = "한빛초등학교";
+export const SCHOOL_NAME = "메타버스 초등학교"; // fictional
 export const MUSEUM_NAME = "국립중앙박물관";
 
 // ---------- room kinds and default widths ----------
@@ -126,10 +126,19 @@ export const CAMPUS_DOORS = [
 /** Doors in other zones (world coordinates): the museum is reached from the park's entrance plaza. */
 /** Museum gate in the park (park-local): pillars either side of the door mat. */
 export const MUSEUM_GATE = { x: -13.5, z: 46, w: 5.6 };
+/** A second museum gate on the school field (campus coordinates, south-west corner of the field). */
+export const SCHOOL_MUSEUM_GATE = { x: -28, z: 27.5, w: 5.6 };
 export const ZONE_DOORS = [
   // under the museum gate on the west side of the park's entrance plaza (park x = 2400 + local x);
   // the gate faces the camera (south), so you walk north through it
   { floor: "M1", from: "park", label: "국립중앙박물관 입장", mat: { minX: 2400 - 15.2, maxX: 2400 - 11.8, minZ: 45.3, maxZ: 46.7 }, out: { x: 2400 - 13.5, z: 49.4, ry: 0 } },
+  // the same museum straight from the school field; inside, a second mat in the entrance hall leads back
+  // to the field (`back`, world coordinates; the hall's own door still goes to the park)
+  {
+    floor: "M1", from: "outdoor", label: "국립중앙박물관 입장",
+    mat: { minX: -29.7, maxX: -26.3, minZ: 26.8, maxZ: 28.2 }, out: { x: -28, z: 30.4, ry: 0 },
+    back: { minX: 2150 + 3.2, maxX: 2150 + 5.6, minZ: 8.6, maxZ: 10 }, backLabel: "▼ 운동장으로 (학교)",
+  },
 ];
 // ---------- park next to the school (separate zone) ----------
 // A simplified take on 서울대공원: entrance plaza (south), lake with the loop train, swan boats
@@ -404,14 +413,19 @@ export const PORTALS = (() => {
     if (f.exit) {
       const door = CAMPUS_DOORS.find((d) => d.floor === f.id) ?? ZONE_DOORS.find((d) => d.floor === f.id);
       const ex = exitDoor(f);
-      out.push({ from: f.id, minX: f.cx + ex.minX, maxX: f.cx + ex.maxX, minZ: f.cz + f.maxZ - 0.9, maxZ: f.cz + f.maxZ + 0.5, to: door.out, label: "나가기", kind: "exit" });
+      out.push({ from: f.id, minX: f.cx + ex.minX, maxX: f.cx + ex.maxX, minZ: f.cz + f.maxZ - 0.9, maxZ: f.cz + f.maxZ + 0.5, to: door.out, label: door.from === "park" ? "▼ 나가기 (서울대공원)" : "▼ 나가기 (운동장)", kind: "exit" });
       out.push({ from: door.from ?? "outdoor", ...door.mat, to: { x: f.cx + (ex.minX + ex.maxX) / 2, z: f.cz + f.maxZ - 2.6, ry: Math.PI }, label: door.label, kind: "enter" });
+      // more doors into the same floor from elsewhere, each with its own way back from inside
+      for (const d of ZONE_DOORS.filter((q) => q.floor === f.id && q !== door)) {
+        out.push({ from: d.from, ...d.mat, to: { x: f.cx + (ex.minX + ex.maxX) / 2, z: f.cz + f.maxZ - 2.6, ry: Math.PI }, label: d.label, kind: "enter" });
+        out.push({ from: f.id, ...d.back, to: d.out, label: d.backLabel, kind: "exit" });
+      }
     }
   }
   // school gate <-> park entrance
   out.push({ from: "outdoor", ...PARK_GATE_MAT, to: { x: P(0), z: 55.5, ry: Math.PI }, label: "서울대공원 가는 길", kind: "enter" });
   const [ex0, ex1, ez0, ez1] = PARK_EXIT_MAT;
-  out.push({ from: "park", minX: P(ex0), maxX: P(ex1), minZ: ez0, maxZ: ez1, to: { x: -5, z: 31.4, ry: Math.PI }, label: "한빛초등학교로", kind: "exit" });
+  out.push({ from: "park", minX: P(ex0), maxX: P(ex1), minZ: ez0, maxZ: ez1, to: { x: -5, z: 31.4, ry: Math.PI }, label: "메타버스 초등학교로", kind: "exit" });
   // rides inside the park (both directions)
   for (const r of PARK_RIDES)
     for (const [from, to, dir] of r.loop ? [[r.a, r.a, "ab"]] : [[r.a, r.b, "ab"], [r.b, r.a, "ba"]]) {

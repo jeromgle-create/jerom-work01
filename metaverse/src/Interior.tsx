@@ -551,8 +551,10 @@ function buildFloor(f: Floor): Built & { segs: Seg[] } {
         out.items.push({ p: [(x0 + x1) / 2, h / 2, z], s: [x1 - x0, h, 0.88], c: p.kind === "up" ? (i % 2 ? "#cfc6b4" : "#bfb5a1") : i % 2 ? "#8d8574" : "#7a7262" });
       }
     }
-    const signZ = p.kind === "exit" ? f.maxZ - 0.25 : z0 - 0.1;
-    out.signs.push({ p: [(x0 + x1) / 2, p.kind === "exit" ? WALL_H + 0.35 : 2.2, signZ], size: [2.4, 0.5], text: p.kind === "exit" ? "▼ 나가기 (운동장)" : p.label, bg: color, fg: "#ffffff" });
+    // the door out sits in the south wall (its sign above the door); other exit mats lie inside a room
+    const inWall = p.kind === "exit" && p.maxZ - f.cz > f.maxZ;
+    const signZ = inWall ? f.maxZ - 0.25 : z0 - 0.1;
+    out.signs.push({ p: [(x0 + x1) / 2, inWall ? WALL_H + 0.35 : 2.2, signZ], size: [2.4, 0.5], text: p.label, bg: color, fg: "#ffffff" });
   }
   out.signs.push({ p: [f.minX + 4, WALL_H + 0.35, -CORRIDOR_HALF + 0.18], size: [3.4, 0.5], text: f.id === MUSEUM_FLOOR ? f.label : `${SCHOOL_NAME} ${f.label}`, bg: f.id === MUSEUM_FLOOR ? "#2f3e46" : "#2f5f9e", fg: "#ffffff" });
   const segs = floorWalls(f);

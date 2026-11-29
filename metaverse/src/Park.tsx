@@ -14,6 +14,7 @@ import type { RideState } from "./net";
 import { rides, serverNow } from "./net";
 import Cafe, { CAFE_COLLIDERS } from "./Cafe";
 import ParkDogs from "./ParkDogs";
+import { MuseumGate } from "./museum/Gate";
 
 type Item = { p: V3; s: V3; c: string };
 type Rect = [number, number, number, number]; // minX, maxX, minZ, maxZ
@@ -425,35 +426,6 @@ function SwanBoats() {
  * The museum's gate on the entrance plaza: two stone pillars with banners, a lintel with the name in
  * big letters (on both faces), and the door mat between the pillars. Walk through it to go in.
  */
-function MuseumGate() {
-  const M = materials();
-  const { x, z, w } = MUSEUM_GATE;
-  const H = 4.4;
-  return (
-    <group position={[x, 0, z]}>
-      {[-1, 1].map((s) => (
-        <group key={s} position={[(s * w) / 2, 0, 0]}>
-          <Box p={[0, 0.15, 0]} s={[1.4, 0.3, 1.4]} c="#bfb8a8" />
-          <mesh position={[0, H / 2, 0]} castShadow material={M.stone}>
-            <boxGeometry args={[1, H, 1]} />
-          </mesh>
-          {/* banner hanging on the front of each pillar */}
-          <Box p={[0, 2.5, 0.53]} s={[0.7, 2.6, 0.04]} c="#8e2c2c" />
-          <Box p={[0, 3.85, 0.56]} s={[0.8, 0.08, 0.06]} c="#c9a227" />
-        </group>
-      ))}
-      <mesh position={[0, H + 0.6, 0]} castShadow material={M.stone}>
-        <boxGeometry args={[w + 2, 1.2, 1.3]} />
-      </mesh>
-      <Box p={[0, H + 1.32, 0]} s={[w + 2.6, 0.24, 1.6]} c="#3d3a35" />
-      {/* the name, big, on the south face (towards the camera) and the north face */}
-      <Sign p={[0, H + 0.6, 0.66]} size={[w + 1.6, 1.0]} text={MUSEUM_NAME} bg="#2f3e46" fg="#ffffff" />
-      <Sign p={[0, H + 0.6, -0.66]} ry={Math.PI} size={[w + 1.6, 1.0]} text={MUSEUM_NAME} bg="#2f3e46" fg="#ffffff" />
-      <Sign p={[0, H - 0.45, 0.62]} size={[3.6, 0.5]} text="가상 전시관 · ▲ 들어가기" bg="#c9a227" fg="#2f3e46" />
-    </group>
-  );
-}
-
 /** A swan pedal boat (front = +z), two seats side by side. */
 function SwanBoat() {
   return (
@@ -779,7 +751,7 @@ function Signs() {
     <>
       <ImageSign url="/signs/park.webp" p={[0, 4.6, 46.52]} size={[10.5, 1.4]} fallback={{ p: [0, 4.6, 46.52], size: [9, 0.7], text: PARK.name, bg: "#2a9d8f", fg: "#ffffff" }} />
       {s([-8.2, 1.6, 54.25], "매표소", "#ffffff", "#2a9d8f", 2)}
-      {s([0, 1.6, 59.4], "▼ 한빛초등학교로 돌아가기", "#3bb273", "#ffffff", 4.6)}
+      {s([0, 1.6, 59.4], "▼ 메타버스 초등학교로 돌아가기", "#3bb273", "#ffffff", 4.6)}
       {s([-4.4, 1.7, 49.6], "◀ 국립중앙박물관 입장문", "#2f3e46", "#ffffff", 4)}
       {s([-14, 5.6, 37.4], "스카이리프트 타기 → 동물원 정상 (2인승)", "#457b9d", "#ffffff", 5.6)}
       {s([64, 5.6, -43.2], "스카이리프트 타기 → 호숫가 (2인승)", "#457b9d", "#ffffff", 5)}
@@ -860,7 +832,7 @@ export default function Park({ dark }: { dark: boolean }) {
         <PenAnimals key={p.name} pen={p} />
       ))}
       <BoatDock />
-      <MuseumGate />
+      <MuseumGate {...MUSEUM_GATE} />
       <SkyLift />
       <SwanBoats />
       <Cafe />
