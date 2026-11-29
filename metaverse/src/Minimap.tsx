@@ -2,6 +2,7 @@
 // position and heading and other players as dots. Tap it to open the full map, which can show any
 // zone. Everything is drawn from the same layout data the 3D scene uses.
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { remoteTargets, selfPos } from "./net";
 import { CAMPUS_DOORS, FLOOR_BY_ID, FLOORS, OUTDOOR, PARK, PARK_GATE_MAT, PORTALS, SCHOOL_NAME, zoneAt, type Floor } from "./zones";
 import { CONNECTOR, FIELD, GATE, GYM, KINDER, MAIN, NORTH_WING, PODIUM, SOUTH_WING, STANDS_E, STANDS_N } from "./School";
@@ -242,10 +243,15 @@ export default function Minimap({ players, selfId }: { players: Record<string, P
         <canvas ref={small} />
         <span className="minimap-title">{shortName(here)} · 크게 보기</span>
       </button>
-      {open && (
+      {/* rendered on <body>: inside the HUD corner it would sit under the other HUD panels */}
+      {open && createPortal(
         <div className="map-overlay" role="dialog" aria-label="전체 지도" onClick={() => setOpen(false)}>
           <div className="map-card" onClick={(e) => e.stopPropagation()}>
             <div className="map-head">
+              {/* back to the small map: a big button in the corner where the small map lives */}
+              <button type="button" className="map-shrink" onClick={() => setOpen(false)} aria-label="지도 작게 보기">
+                ◀ 작게
+              </button>
               <b>🗺️ {zoneName(shown)}</b>
               {shown !== here && <span className="map-note">(나는 {zoneName(here)}에 있어요)</span>}
               <button type="button" className="map-close" onClick={() => setOpen(false)} aria-label="닫기">
@@ -273,13 +279,15 @@ export default function Minimap({ players, selfId }: { players: Record<string, P
                 </span>
               ))}
             </div>
-            <canvas ref={large} className="map-canvas" />
+            {/* one tap on the map itself also puts it back small */}
+            <canvas ref={large} className="map-canvas" onClick={() => setOpen(false)} title="누르면 작게" />
             <p className="map-legend">
               <span className="lg self">▼ 나</span> <span className="lg other">● 다른 사람</span> <span className="lg mat">■ 출입구·계단</span>{" "}
-              <span className="lg ride">■ 탈것·대공원 가는 길</span>
+              <span className="lg ride">■ 탈것·대공원 가는 길</span> <span className="lg tip">· 지도를 누르면 작아져요</span>
             </p>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );

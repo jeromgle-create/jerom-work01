@@ -62,6 +62,10 @@ it proves every room is still reachable.
 (stairs and portals are generated). A new building also needs a campus door in `CAMPUS_DOORS` and a
 building mesh + collider in `School.tsx`. Mark ground floors `exit: true`.
 
+**Full map** — `Minimap.tsx` renders the overlay with `createPortal` on `document.body` (inside the HUD
+corner it sat under the other HUD panels on phones). It closes with the big top-left `.map-shrink` ("◀ 작게"),
+a tap on `.map-canvas`, Esc or ✕.
+
 **Avatars** — `src/Human.tsx` builds every person from Quaternius' CC0 modular characters:
 `public/models/avatars/{male,female}.glb` (built by `scripts/avatars/build.mjs`: 8 characters per kit merged
 onto one skeleton, parts named `<Character>_<head|top|legs|feet>`, clips Idle/Walk/Run/Wave/Interact,
