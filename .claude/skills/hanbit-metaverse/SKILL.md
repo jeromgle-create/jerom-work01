@@ -62,13 +62,18 @@ it proves every room is still reachable.
 (stairs and portals are generated). A new building also needs a campus door in `CAMPUS_DOORS` and a
 building mesh + collider in `School.tsx`. Mark ground floors `exit: true`.
 
-**Webtoon style (avatars only)** — `src/toon.ts`: per-viewer switch (`useToon`/`setToon`, localStorage
-`mv-toon`, button `.toon-btn` in the top bar, `__mvDebug.toon()`). `Human` rebuilds its clone when it
-flips: `outfitMaterial(..., toon)` uses `MeshToonMaterial` + a 3-step `toonRamp()` (same clothes shader;
-colours lifted ×1.45 because toon gets no environment light), `inkOutline()` = back-face SkinnedMesh
-sharing geometry + skeleton, pushed along the skinned normal after `#include <skinning_vertex>` (width
-= 0.6 % of the mesh's own bbox height: the X Bot's units are not metres), hair gets `inkShell`, eyes get
-bigger with a white glint. The world and museum scans stay realistic.
+**Avatar styles and clothes** — `src/toon.ts`: `AvatarStyle` "real" | "toon" | "cute", per viewer
+(`useAvatarStyle`, `nextStyle`, localStorage `mv-style`, top-bar `.toon-btn`, `__mvDebug.style()`). `Human`
+rebuilds its clone when the style or outfit changes. Toon: `MeshToonMaterial` + 3-step `toonRamp()`, colours
+×1.45, black `inkOutline()` (back-face SkinnedMesh sharing geometry + skeleton, pushed along the skinned
+normal after `#include <skinning_vertex>`; width = share of the mesh's own bbox height — X Bot units are not
+metres). Cute: body ×0.8, head bone scaled ×1.6 every frame after `mixer.update` (the clips have scale
+tracks), 4-step `softToonRamp()`, slight pastel (0.1), thin brown ink, brown eyes, blush, rounder hair.
+Clothes: `shared/outfits.js` (`TOPS`, `HATS`, `cleanOutfit` on the server: "auto"/unknown → random),
+picked on the join screen (remembered `mv:outfit`), sent in `join`, in `publicPlayer.outfit`; `Human` gets
+`outfit` — the clothes shader takes `top` (sleeves, collar + tie, bib + straps, dress/raincoat length, boots),
+plus parts on bones: skirt / coat flare on `mixamorigHips`, hood on `mixamorigNeck`, hats on `mixamorigHead`
+(`makeHat`, cm units). Regulars wear `NPC_OUTFITS` (Cafe.tsx). `__mvDebug.players()`, `__mvHumans` (test builds).
 
 **Museum (국립중앙박물관 가상 전시관)** — floor `M1` in `RAW_FLOORS` (building `MUSEUM_NAME`, no stairs:
 `pads()` returns null), reached from the park through `ZONE_DOORS` (a door in another zone, world

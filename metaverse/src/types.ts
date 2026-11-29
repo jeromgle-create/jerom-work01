@@ -3,6 +3,8 @@ export type Player = {
   id: string;
   name: string;
   color: string;
+  /** clothes: top (tee, hoodie, uniform, dress, overalls, raincoat) and hat */
+  outfit?: { top: string; hat: string };
   x: number;
   z: number;
   ry: number;
