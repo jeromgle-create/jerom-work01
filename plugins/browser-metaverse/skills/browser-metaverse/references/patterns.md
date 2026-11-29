@@ -213,6 +213,9 @@ board at seat height. Seat height = cable − hang. Put the boarding mat under t
 2D canvas redrawn every 150 ms from the same layout data (buildings, rooms with names, portals,
 lakes…); self = arrow rotated by heading, others = dots. Tap opens a full map with tabs for every
 zone. Stack the "where am I" label and the minimap in one flex column so long labels push it down.
+Render the full-map overlay with a portal on `document.body`: inside the HUD corner's stacking context
+it ends up under other HUD panels on phones, whatever its z-index. Make it easy to put back small: a big
+"◀ 작게" button in the top-left corner (where the small map lives), a tap on the map itself, Esc and ✕.
 
 ## 10. Click / tap to move
 
