@@ -62,6 +62,11 @@ it proves every room is still reachable.
 (stairs and portals are generated). A new building also needs a campus door in `CAMPUS_DOORS` and a
 building mesh + collider in `School.tsx`. Mark ground floors `exit: true`.
 
+**Museum close-up** — `museum/Museum.tsx` `CloseUp` (OrbitControls, minDistance r×0.25, zoomSpeed 1.2) has a
+"⛶ 크게 보기" button (`.museum-expand`) that opens the same view full screen through a portal on
+`document.body` (`.museum-full`, close `.museum-full-close`): on phones the card's view is only 150 px tall,
+too small to pinch. Test builds expose `window.__mvCloseUp.{card,big}()` = camera distance (zoom checks).
+
 **Full map** — `Minimap.tsx` renders the overlay with `createPortal` on `document.body` (inside the HUD
 corner it sat under the other HUD panels on phones). It closes with the big top-left `.map-shrink` ("◀ 작게"),
 a tap on `.map-canvas`, Esc or ✕.

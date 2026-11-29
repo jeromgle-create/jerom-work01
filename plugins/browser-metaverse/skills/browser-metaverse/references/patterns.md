@@ -338,3 +338,11 @@ Write extra poses (sitting, holding a cup) as directions for each limb bone in t
 bones there after the mixer: they survive a rig change, unlike euler offsets tuned for one skeleton.
 Offer a join screen with body type + one picker per part and a small turning 3D preview.
 Check the pack's license file, and leave out characters that don't fit the setting.
+
+### Artifact close-up you can pinch on a phone
+A small 3D view inside an info card (~150 px tall on phones) is too small to pinch. Add a "⛶ 크게 보기"
+button that opens the same view full screen through a portal on `document.body`: one finger turns
+(OrbitControls), two fingers spread / pinch to zoom, wheel on desktop, a big "✕ 닫기" back to the card.
+Let it zoom close (minDistance about a quarter of the object size) so glaze, inlay and folds show.
+Check it with CDP two-finger touch events and a test-build hook that reports the camera distance.
+
