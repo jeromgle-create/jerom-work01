@@ -103,10 +103,11 @@ if (on("rides")) {
   // when software rendering is slow).
   // start just south of the stop's mat and walk north onto it
   const mx = (TS.mat[0] + TS.mat[1]) / 2;
-  const [ra, rb] = await Promise.all([board(a, P + mx - 0.4, TS.mat[3] + 1.6), board(b, P + mx + 0.4, TS.mat[3] + 1.6)]);
+  const [ra, rb] = await Promise.all([board(a, P + mx - 0.4, TS.mat[3] + 0.5), board(b, P + mx + 0.4, TS.mat[3] + 0.5)]);
   check(ra.vehicle === rb.vehicle && ra.start === rb.start && ra.seat !== rb.seat, "same train, same departure, different seats", `${ra.vehicle} seats ${ra.seat}/${rb.seat}`);
   check([ra.hud, rb.hud].some((h) => h.includes("출발까지")), "HUD shows the departure countdown", `${ra.hud} / ${rb.hud}`);
   await a.waitForFunction((s) => Date.now() > s + 4000, ra.start, { timeout: 30000 });
+  // (the loop train runs ~5 m/s, so a page a couple of seconds behind is ~10 m back: allow 14 m)
   // Same car = side by side: both seats' poses at the same moment are next to each other. Each page
   // is checked against its own seat's pose at the time it was read (pages render at a few fps, so
   // reading two pages "at once" can be a second apart and put metres between moving riders; a page
@@ -122,7 +123,7 @@ if (on("rides")) {
   const ea = L.seatPose(ra.ride, ra.dir, u0, ra.seat);
   const eb = L.seatPose(rb.ride, rb.dir, u0, rb.seat);
   const gap = Math.hypot(ea.x - eb.x, ea.z - eb.z);
-  check(L.seatCar(ra.ride, ra.seat) === L.seatCar(rb.ride, rb.seat) && gap < 1.5 && da < 8 && db < 8, "riding side by side (same car)", `car ${L.seatCar(ra.ride, ra.seat)}/${L.seatCar(rb.ride, rb.seat)}, seats ${gap.toFixed(2)} m apart, off the path ${da.toFixed(1)}/${db.toFixed(1)} m`);
+  check(L.seatCar(ra.ride, ra.seat) === L.seatCar(rb.ride, rb.seat) && gap < 1.5 && da < 14 && db < 14, "riding side by side (same car)", `car ${L.seatCar(ra.ride, ra.seat)}/${L.seatCar(rb.ride, rb.seat)}, seats ${gap.toFixed(2)} m apart, off the path ${da.toFixed(1)}/${db.toFixed(1)} m`);
   for (const p of [a, b]) await p.waitForFunction(() => !window.__mvDebug.rides()[window.__mvVoice.selfId], null, { timeout: 90000 });
   const end = await pos(a);
   check(Math.hypot(end.x - (P + TS.land[0]), end.z - TS.land[1]) < 3, "both stepped off back at the stop", `${(end.x - P).toFixed(1)},${end.z.toFixed(1)}`);
@@ -213,6 +214,17 @@ if (on("map")) {
   check((await p.textContent(".map-head")).includes("서울대공원"), "full map switches to another zone");
   await p.keyboard.press("Escape");
   check(!(await p.$(".map-card")), "Esc closes the full map");
+  await p.click(".minimap");
+  await p.waitForSelector(".map-card");
+  const sb = await p.locator(".map-shrink").boundingBox();
+  const cb = await p.locator(".map-card").boundingBox();
+  check(sb && cb && sb.x - cb.x < 40 && sb.y - cb.y < 40, "the ◀ 작게 button sits in the map's top-left corner", JSON.stringify(sb));
+  await p.click(".map-shrink");
+  check(!(await p.$(".map-card")), "◀ 작게 puts the map back small");
+  await p.click(".minimap");
+  await p.waitForSelector(".map-card");
+  await p.click(".map-canvas"); // a tap in the middle of the map
+  check(!(await p.$(".map-card")), "tapping the map itself puts it back small");
   await closeAll();
 }
 
