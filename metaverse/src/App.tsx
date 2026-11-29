@@ -11,7 +11,8 @@ import Chat from "./Chat";
 import Joystick from "./Joystick";
 import { VoiceChat } from "./voice";
 import Minimap from "./Minimap";
-import { HAIRS, HATS, TOPS } from "../shared/outfits.js";
+import { GENDERS, PARTS, SLOTS, SLOT_NAMES } from "../shared/outfits.js";
+import JoinPreview from "./JoinPreview";
 import ViewPad from "./ViewPad";
 import { STYLES, nextStyle, toonOn, useAvatarStyle, avatarStyle } from "./toon";
 import { MuseumInfo } from "./museum/Museum";
@@ -25,6 +26,8 @@ type CafeAction = { key: string; label: string; run: () => void };
 const COLORS = ["#4f8cff", "#ff6b6b", "#ffb84d", "#3ecf8e", "#b57cff", "#ff7ac6", "#2bc4d8", "#8a8f98"];
 const BUBBLE_MS = 5000;
 
+type JoinOutfit = { gender: string; head: string; top: string; legs: string; feet: string };
+
 export default function App() {
   const [name, setName] = useState(() => {
     try {
@@ -34,15 +37,16 @@ export default function App() {
     }
   });
   const [color, setColor] = useState(COLORS[0]);
-  // clothes for the join screen ("auto" lets the server pick), remembered in this browser
-  const [outfit, setOutfit] = useState<{ top: string; hat: string; hair: string }>(() => {
+  // the avatar for the join screen: body type and the part from each character ("auto" lets the
+  // server pick), remembered in this browser
+  const [outfit, setOutfit] = useState<JoinOutfit>(() => {
     try {
-      const o = JSON.parse(localStorage.getItem("mv:outfit") ?? "null");
-      if (o && typeof o.top === "string" && typeof o.hat === "string") return { hair: "auto", ...o };
+      const o = JSON.parse(localStorage.getItem("mv:avatar") ?? "null");
+      if (o && typeof o.gender === "string") return o;
     } catch {
       /* storage unavailable */
     }
-    return { top: "auto", hat: "auto", hair: "auto" };
+    return { gender: "f", head: "auto", top: "auto", legs: "auto", feet: "auto" };
   });
   const [joined, setJoined] = useState(false);
   const [error, setError] = useState("");
@@ -55,7 +59,7 @@ export default function App() {
   const [chat, dispatchChat] = useReducer(chatReducer, initialChat);
   const [nearCount, setNearCount] = useState(0);
   const [bubbles, setBubbles] = useState<Record<string, Bubble>>({});
-  const joinInfo = useRef<{ name: string; color: string; outfit: { top: string; hat: string; hair: string } } | null>(null);
+  const joinInfo = useRef<{ name: string; color: string; outfit: JoinOutfit } | null>(null);
   const [voiceMode, setVoiceMode] = useState<VoiceMode>("off");
   const [voiceError, setVoiceError] = useState("");
   const [speaking, setSpeaking] = useState<Set<string>>(() => new Set());
@@ -231,7 +235,7 @@ export default function App() {
       /* storage unavailable */
     }
     try {
-      localStorage.setItem("mv:outfit", JSON.stringify(outfit));
+      localStorage.setItem("mv:avatar", JSON.stringify(outfit));
     } catch {
       /* storage unavailable */
     }
@@ -442,33 +446,28 @@ export default function App() {
               />
             ))}
           </div>
-          <span className="label">옷</span>
-          <div className="outfits" role="radiogroup" aria-label="옷">
-            {[{ id: "auto", name: "자동", icon: "🎲" }, ...TOPS].map((t) => (
-              <button key={t.id} type="button" role="radio" aria-checked={outfit.top === t.id} data-top={t.id} className={outfit.top === t.id ? "outfit on" : "outfit"} onClick={() => setOutfit((o) => ({ ...o, top: t.id }))}>
-                <span aria-hidden>{t.icon}</span>
-                {t.name}
+          <JoinPreview outfit={outfit} color={color} name={name} />
+          <span className="label">캐릭터</span>
+          <div className="outfits two" role="radiogroup" aria-label="체형">
+            {GENDERS.map((g) => (
+              <button key={g.id} type="button" role="radio" aria-checked={outfit.gender === g.id} data-gender={g.id} className={outfit.gender === g.id ? "outfit on" : "outfit"} onClick={() => setOutfit({ gender: g.id, head: "auto", top: "auto", legs: "auto", feet: "auto" })}>
+                <span aria-hidden>{g.icon}</span>
+                {g.name}
               </button>
             ))}
           </div>
-          <span className="label">머리 모양</span>
-          <div className="outfits" role="radiogroup" aria-label="머리 모양">
-            {[{ id: "auto", name: "자동", icon: "🎲" }, ...HAIRS].map((h) => (
-              <button key={h.id} type="button" role="radio" aria-checked={outfit.hair === h.id} data-hair={h.id} className={outfit.hair === h.id ? "outfit on" : "outfit"} onClick={() => setOutfit((o) => ({ ...o, hair: h.id }))}>
-                <span aria-hidden>{h.icon}</span>
-                {h.name}
-              </button>
-            ))}
-          </div>
-          <span className="label">모자</span>
-          <div className="outfits" role="radiogroup" aria-label="모자">
-            {[{ id: "auto", name: "자동", icon: "🎲" }, ...HATS].map((h) => (
-              <button key={h.id} type="button" role="radio" aria-checked={outfit.hat === h.id} data-hat={h.id} className={outfit.hat === h.id ? "outfit on" : "outfit"} onClick={() => setOutfit((o) => ({ ...o, hat: h.id }))}>
-                <span aria-hidden>{h.icon}</span>
-                {h.name}
-              </button>
-            ))}
-          </div>
+          {SLOTS.map((slot) => (
+            <div key={slot}>
+              <span className="label">{SLOT_NAMES[slot as keyof typeof SLOT_NAMES]}</span>
+              <div className="outfits" role="radiogroup" aria-label={SLOT_NAMES[slot as keyof typeof SLOT_NAMES]}>
+                {[{ id: "auto", name: "🎲 자동" }, ...PARTS[outfit.gender as "m" | "f"][slot as "head"]].map((t) => (
+                  <button key={t.id} type="button" role="radio" aria-checked={outfit[slot as "head"] === t.id} data-slot={slot} data-part={t.id} className={outfit[slot as "head"] === t.id ? "outfit on" : "outfit"} onClick={() => setOutfit((o) => ({ ...o, [slot]: t.id }))}>
+                    {t.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
           {error && <p className="error">{error}</p>}
           <button className="primary" type="submit" disabled={!name.trim() || (joinInfo.current !== null && !joined)}>
             {joinInfo.current !== null && !joined ? "접속 중…" : "입장하기"}

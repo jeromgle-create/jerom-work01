@@ -1,10 +1,11 @@
+export type Outfit = { gender: string; head: string; top: string; legs: string; feet: string };
 
 export type Player = {
   id: string;
   name: string;
   color: string;
-  /** clothes: top (tee, hoodie, uniform, dress, overalls, raincoat) and hat */
-  outfit?: { top: string; hat: string; hair?: string };
+  /** avatar picked on joining: body type and the character each part comes from (shared/outfits.js) */
+  outfit?: Outfit;
   x: number;
   z: number;
   ry: number;

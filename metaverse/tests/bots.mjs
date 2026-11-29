@@ -5,6 +5,7 @@
 // Needs a running server: MV_URL=http://localhost:4100 node tests/bots.mjs
 import { io } from "socket.io-client";
 import * as L from "../shared/layout.js";
+import * as O from "../shared/outfits.js";
 import { URL, check, done } from "./lib.mjs";
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -182,16 +183,19 @@ check((await cafeAsk(g2, "cafe:sit", { seat: 0 })).ok === false, "cafe: sitting 
   check(al.ok && wallet === L.CAFE.wallet && (await ask("cafe:order", { item: cookie })).ok, "cafe: pocket money refills the wallet and ordering works again");
   s.close();
 }
-// clothes: what the join screen sends is kept; anything else becomes a valid random outfit
+// avatar: what the join screen sends is kept; anything else becomes a valid random part
 {
   const ask = (outfit) => new Promise((r) => { const s = io(URL, { transports: ["websocket"] }); s.emit("join", { name: "O", outfit }, (a) => { const me = a.players.find((p) => p.id === a.selfId)?.outfit; s.close(); r(me); }); });
-  const kept = await ask({ top: "overalls", hat: "straw", hair: "bun" });
-  const junk = await ask({ top: "<script>", hat: 42 });
-  const tops = ["tee", "hoodie", "uniform", "dress", "overalls", "raincoat", "suit", "gown", "hanbok"], hats = ["none", "straw", "beret", "cap", "beanie"];
-  check(kept?.top === "overalls" && kept?.hat === "straw" && kept?.hair === "bun", "outfit: the picked clothes and hairstyle are kept", JSON.stringify(kept));
-  const formal = await Promise.all(["suit", "gown", "hanbok"].map((top) => ask({ top, hat: "none" })));
-  check(formal.every((o, i) => o?.top === ["suit", "gown", "hanbok"][i]), "outfit: suit, long dress and hanbok are accepted", JSON.stringify(formal));
-  check(tops.includes(junk?.top) && hats.includes(junk?.hat), "outfit: unknown values become a valid random outfit", JSON.stringify(junk));
+  const pick = { gender: "m", head: "Punk", top: "Suit", legs: "Beach", feet: "Farmer" };
+  const kept = await ask(pick);
+  check(JSON.stringify(kept) === JSON.stringify(pick), "avatar: the picked body type and parts are kept", JSON.stringify(kept));
+  const junk = await ask({ gender: "x", head: "<script>", top: 42 });
+  const valid = (o) => O.GENDERS.some((g) => g.id === o?.gender) && O.SLOTS.every((s) => O.PARTS[o.gender][s].some((p) => p.id === o[s]));
+  check(valid(junk), "avatar: unknown values become a valid random avatar", JSON.stringify(junk));
+  const mixed = await ask({ gender: "f", head: "Suit", top: "Casual_2" }); // a men's top on a woman
+  check(valid(mixed) && mixed.head === "Suit" && mixed.top !== "Casual_2", "avatar: parts from the other kit are replaced", JSON.stringify(mixed));
+  const kit = (await import("node:fs")).statSync(new globalThis.URL("../public/models/avatars/male.glb", import.meta.url)).size;
+  check(kit < 2.5e6, "avatar kits stay small", `${(kit / 1e6).toFixed(2)} MB`);
 }
 bots.forEach((b) => b.s.close());
 done();
