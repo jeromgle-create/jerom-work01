@@ -559,7 +559,7 @@ export default function App() {
       <div className="hud-top">
         <span className={connected ? "dot ok" : "dot"} />
         {connected ? `접속자 ${list.length}명` : "재연결 중…"}
-        <button type="button" className={avStyle !== "real" ? "mini toon-btn on" : "mini toon-btn"} onClick={nextStyle} title="아바타 그림 스타일: 사실적 → 웹툰 → 애니풍">
+        <button type="button" className={avStyle !== "real" ? "mini toon-btn on" : "mini toon-btn"} onClick={nextStyle} title="아바타 그림 스타일: 사실적 → 웹툰 → 애니풍 → 레트로 애니">
           🎨 {STYLES.find((s) => s.id === avStyle)?.label}
         </button>
         <details className="roster">

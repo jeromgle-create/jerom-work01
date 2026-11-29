@@ -7,6 +7,9 @@ export const TOPS = [
   { id: "dress", name: "원피스", icon: "👗" },
   { id: "overalls", name: "멜빵바지", icon: "👖" },
   { id: "raincoat", name: "우비", icon: "☔" },
+  { id: "suit", name: "정장", icon: "🤵" },
+  { id: "gown", name: "롱드레스", icon: "💃" },
+  { id: "hanbok", name: "한복", icon: "🎎" },
 ];
 export const HATS = [
   { id: "none", name: "없음", icon: "🙂" },

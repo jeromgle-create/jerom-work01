@@ -3,18 +3,22 @@
 import { useSyncExternalStore } from "react";
 import * as THREE from "three";
 
-/** Avatar drawing style: realistic, webtoon (cel + ink) or cute anime (chibi, pastel, soft lines). */
-export type AvatarStyle = "real" | "toon" | "cute";
+/**
+ * Avatar drawing style: realistic, webtoon (cel + ink), cute anime (chibi, pastel, soft lines) or
+ * retro anime (a generic 1970s-80s TV-cartoon look: two flat bands, bold brown lines, faded warm colours).
+ */
+export type AvatarStyle = "real" | "toon" | "cute" | "retro";
 export const STYLES: { id: AvatarStyle; label: string }[] = [
   { id: "real", label: "사실적" },
   { id: "toon", label: "웹툰" },
   { id: "cute", label: "애니풍" },
+  { id: "retro", label: "레트로 애니" },
 ];
 const KEY = "mv-style";
 const read = (): AvatarStyle => {
   try {
     const v = localStorage.getItem(KEY);
-    if (v === "toon" || v === "cute" || v === "real") return v;
+    if (v === "toon" || v === "cute" || v === "retro" || v === "real") return v;
     return localStorage.getItem("mv-toon") === "1" ? "toon" : "real"; // the earlier on/off switch
   } catch {
     return "real";
@@ -62,6 +66,19 @@ export function softToonRamp() {
   }
   return softRamp;
 }
+
+let flat: THREE.DataTexture | null = null;
+/** Retro anime: just two bands (one shadow step), like painted animation cels. */
+export function flatRamp() {
+  if (!flat) {
+    flat = new THREE.DataTexture(new Uint8Array([178, 255]), 2, 1, THREE.RedFormat);
+    flat.minFilter = flat.magFilter = THREE.NearestFilter;
+    flat.needsUpdate = true;
+  }
+  return flat;
+}
+/** The light-band texture for a non-realistic style. */
+export const rampFor = (s: AvatarStyle) => (s === "cute" ? softToonRamp() : s === "retro" ? flatRamp() : toonRamp());
 
 /**
  * Ink outline for a skinned mesh: a back-face copy pushed out along the (skinned) normals, sharing

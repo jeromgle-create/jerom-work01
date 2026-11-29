@@ -375,7 +375,7 @@ if (on("museum")) {
 }
 
 if (on("toon")) {
-  console.log("\n# avatar styles (realistic / webtoon / cute, per viewer, remembered) and clothes picked on joining");
+  console.log("\n# avatar styles (realistic / webtoon / cute / retro, per viewer, remembered) and clothes picked on joining");
   const style = (p) => p.evaluate(() => window.__mvDebug.style());
   // b picks a dress and a beret on the join screen
   const ctx = await browser.newContext({ viewport: { width: 1100, height: 700 } });
@@ -394,6 +394,10 @@ if (on("toon")) {
   const seen = await a.evaluate((id) => window.__mvDebug.players?.()[id]?.outfit ?? null, bId);
   check(seen?.top === "dress" && seen?.hat === "beret", "clothes picked on the join screen are what others see", JSON.stringify(seen));
   check((await style(a)) === "real" && (await a.textContent(".toon-btn")).includes("사실적"), "realistic avatars by default");
+  const face = await a.evaluate(() => (window.__mvHumans || []).slice(-1)[0]?.scene.getObjectByName("mixamorigHead")?.children.filter((c) => c.name === "nose" || c.name === "mouth").length ?? 0);
+  check(face === 2, "avatars have a nose and a mouth", `${face}`);
+  const sleeves = await a.evaluate(() => (window.__mvHumans || []).slice(-1)[0]?.scene.getObjectByName("mixamorigLeftArm")?.children.filter((c) => c.isMesh).length ?? 0);
+  check(sleeves > 0, "clothes are a layer over the arms (joints covered)", `${sleeves}`);
   await a.click(".toon-btn");
   await a.waitForTimeout(800);
   check((await style(a)) === "toon" && (await a.textContent(".toon-btn")).includes("웹툰"), "the button switches to webtoon");
@@ -402,12 +406,15 @@ if (on("toon")) {
   check((await style(a)) === "cute" && (await a.textContent(".toon-btn")).includes("애니풍"), "and then to cute anime style");
   const head = await a.evaluate(() => (window.__mvHumans || []).slice(-1)[0]?.scene.getObjectByName("mixamorigHead")?.scale.x ?? 0);
   check(head > 1.3, "cute style: big round heads", `${head}`);
+  await a.click(".toon-btn");
+  await a.waitForTimeout(800);
+  check((await style(a)) === "retro" && (await a.textContent(".toon-btn")).includes("레트로"), "and then to retro anime style");
   check((await style(b)) === "real", "styles are per viewer (the other player still sees realistic)");
   await a.reload();
   await a.fill("#nick", "관찰2");
   await a.click("button.primary");
   await a.waitForSelector(".minimap", { timeout: 60000 });
-  check((await style(a)) === "cute", "the style is remembered after reloading");
+  check((await style(a)) === "retro", "the style is remembered after reloading");
   await a.click(".toon-btn");
   await a.waitForTimeout(800);
   check((await style(a)) === "real", "and cycles back to realistic");

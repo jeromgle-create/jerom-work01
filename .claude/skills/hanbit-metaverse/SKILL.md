@@ -62,18 +62,29 @@ it proves every room is still reachable.
 (stairs and portals are generated). A new building also needs a campus door in `CAMPUS_DOORS` and a
 building mesh + collider in `School.tsx`. Mark ground floors `exit: true`.
 
-**Avatar styles and clothes** — `src/toon.ts`: `AvatarStyle` "real" | "toon" | "cute", per viewer
+**Avatar styles and clothes** — `src/toon.ts`: `AvatarStyle` "real" | "toon" | "cute" | "retro", per viewer
 (`useAvatarStyle`, `nextStyle`, localStorage `mv-style`, top-bar `.toon-btn`, `__mvDebug.style()`). `Human`
 rebuilds its clone when the style or outfit changes. Toon: `MeshToonMaterial` + 3-step `toonRamp()`, colours
 ×1.45, black `inkOutline()` (back-face SkinnedMesh sharing geometry + skeleton, pushed along the skinned
 normal after `#include <skinning_vertex>`; width = share of the mesh's own bbox height — X Bot units are not
 metres). Cute: body ×0.8, head bone scaled ×1.6 every frame after `mixer.update` (the clips have scale
 tracks), 4-step `softToonRamp()`, slight pastel (0.1), thin brown ink, brown eyes, blush, rounder hair.
+Retro (generic 70s–80s TV anime, no specific characters): 2-step `flatRamp()` (`rampFor(style)` picks the
+ramp), warm faded tint (`tint` uniform, 0.14), bold dark-brown ink (0.0085 × bbox), body ×0.96, head ×1.15,
+big white eyes with black pupils (pupil on the white's front, z ≈ 1.42 of radius 1.5, or it hides inside),
+thick box brows, cone hair spikes on the head bone (only the fringe ones under a hat).
 Clothes: `shared/outfits.js` (`TOPS`, `HATS`, `cleanOutfit` on the server: "auto"/unknown → random),
 picked on the join screen (remembered `mv:outfit`), sent in `join`, in `publicPlayer.outfit`; `Human` gets
 `outfit` — the clothes shader takes `top` (sleeves, collar + tie, bib + straps, dress/raincoat length, boots),
 plus parts on bones: skirt / coat flare on `mixamorigHips`, hood on `mixamorigNeck`, hats on `mixamorigHead`
-(`makeHat`, cm units). Regulars wear `NPC_OUTFITS` (Cafe.tsx). `__mvDebug.players()`, `__mvHumans` (test builds).
+(`makeHat`, cm units). Tops also include suit / gown / hanbok (TOP_ID 6–8; `look.skirt` = chima colour from
+`CHIMA` or the darker player colour). `dressUp()` adds a cloth layer so the mannequin's joint rings never
+show: tubes on arm / leg bones (`tube(len, r0, r1, mat, "x+"|"x-"|"y-")`, arms run ±x and legs -y in the bind
+pose; X Bot sizes: upper arm 27.8 cm r≈7, forearm 28.3 r≈6, thigh 44.4 r≈10, shin 44.5 r≈8), balls at
+shoulder / elbow / knee, a waist band on Spine, a trouser seat on Hips, flared cones for skirts (gown from
+Hips, chima from Spine1), ink shells grown radially only. Face on the head bone for every style: eyes,
+`nose`, `mouth` (half torus, face front z ≈ 13.7 cm); realistic eyes are white + iris + brows.
+Regulars wear `NPC_OUTFITS` (Cafe.tsx). `__mvDebug.players()`, `__mvHumans` (test builds).
 
 **Museum (국립중앙박물관 가상 전시관)** — floor `M1` in `RAW_FLOORS` (building `MUSEUM_NAME`, no stairs:
 `pads()` returns null), reached from the park through `ZONE_DOORS` (a door in another zone, world
