@@ -1,9 +1,9 @@
 ---
 name: hanbit-metaverse
-description: Work on the 한빛초등학교 metaverse in metaverse/ (Vite + React Three Fiber client, Express + Socket.IO server, deployed on Render as jerom-world). Use this skill for ANY change to that app - adding or moving rooms, floors, buildings or park attractions, editing the floor plan data, chat / meeting / voice behaviour, rides (lake loop train, swan boats, sky lift), minimap, click-to-move, camera pan/zoom, mobile controls, graphics / realism (sky, lighting, textures, buildings, trees), avatars / characters, anti-cheat (teleport, speed check), bug fixes, testing, or deploying - even when the user only says "메타버스", "학교 맵", "교실 추가", "대공원", "그래픽", "캐릭터", "순간이동", "배포해줘" or names a room without mentioning code.
+description: Work on the 메타버스 초등학교 (formerly 한빛초등학교) metaverse in metaverse/ (Vite + React Three Fiber client, Express + Socket.IO server, deployed on Render as jerom-world). Use this skill for ANY change to that app - adding or moving rooms, floors, buildings or park attractions, editing the floor plan data, chat / meeting / voice behaviour, rides (lake loop train, swan boats, sky lift), minimap, click-to-move, camera pan/zoom, mobile controls, graphics / realism (sky, lighting, textures, buildings, trees), avatars / characters, anti-cheat (teleport, speed check), bug fixes, testing, or deploying - even when the user only says "메타버스", "학교 맵", "교실 추가", "대공원", "그래픽", "캐릭터", "순간이동", "배포해줘" or names a room without mentioning code.
 ---
 
-# 한빛초등학교 metaverse
+# 메타버스 초등학교 metaverse (skill id hanbit-metaverse; the school was 한빛초등학교)
 
 A browser 3D multiplayer school (fictional school name, layout transcribed from a real schematic
 classroom plan) plus a 서울대공원-inspired park. Live at https://jerom-world.onrender.com.
@@ -49,6 +49,10 @@ Key ideas to keep intact (they make features cheap and must not be broken):
 - Dollhouse interiors: no ceilings, camera-side outer wall low (`LOW_WALL_H`), boards on the north
   wall facing +z (the camera looks north, -z).
 
+**School name** — `SCHOOL_NAME` in `shared/layout.js` ("메타버스 초등학교", fictional) drives the minimap, gym and
+floor signs; also the join text (`App.tsx`), the park's return sign (`Park.tsx`), the flag plate (`School.tsx`, "메타")
+and the gate image `public/signs/gate.webp` (Adobe Express from `public/signs/signs-source.html`, export PNG → WebP).
+
 ## Common changes
 
 **Add / rename / resize a room** — edit `RAW_FLOORS` in `shared/layout.js` (`R(name, kind, width)`).
@@ -61,6 +65,12 @@ it proves every room is still reachable.
 **Add a floor / building** — append to `RAW_FLOORS` with the same `building` name and next `level`
 (stairs and portals are generated). A new building also needs a campus door in `CAMPUS_DOORS` and a
 building mesh + collider in `School.tsx`. Mark ground floors `exit: true`.
+
+**Museum doors** — `ZONE_DOORS` can hold several doors into one floor: the first (park) owns the floor's
+wall exit; each extra one (`SCHOOL_MUSEUM_GATE` on the field, mat in campus coordinates) adds its enter
+portal plus a `back` mat inside (`backLabel` "▼ 운동장으로 (학교)", in the entrance hall; no emoji in canvas signs). Interior signs use the
+portal label; an exit mat not in the south wall gets its sign above the mat. `src/museum/Gate.tsx`
+(`MuseumGate`, `gateColliders`) is shared by Park.tsx and School.tsx.
 
 **Museum close-up** — `museum/Museum.tsx` `CloseUp` (OrbitControls, minDistance r×0.25, zoomSpeed 1.2) has a
 "⛶ 크게 보기" button (`.museum-expand`) that opens the same view full screen through a portal on

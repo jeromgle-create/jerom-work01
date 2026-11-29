@@ -105,7 +105,8 @@ if (on("rides")) {
   const mx = (TS.mat[0] + TS.mat[1]) / 2;
   const [ra, rb] = await Promise.all([board(a, P + mx - 0.4, TS.mat[3] + 0.5), board(b, P + mx + 0.4, TS.mat[3] + 0.5)]);
   check(ra.vehicle === rb.vehicle && ra.start === rb.start && ra.seat !== rb.seat, "same train, same departure, different seats", `${ra.vehicle} seats ${ra.seat}/${rb.seat}`);
-  check([ra.hud, rb.hud].some((h) => h.includes("출발까지")), "HUD shows the departure countdown", `${ra.hud} / ${rb.hud}`);
+  // (a slow page may first draw the HUD after departure: then it shows the ride under way)
+  check([ra.hud, rb.hud].every((h) => h.includes("호수 순환열차") && /출발까지|타는 중/.test(h)), "HUD shows the ride (departure countdown or under way)", `${ra.hud} / ${rb.hud}`);
   await a.waitForFunction((s) => Date.now() > s + 4000, ra.start, { timeout: 30000 });
   // (the loop train runs ~5 m/s, so a page a couple of seconds behind is ~10 m back: allow 14 m)
   // Same car = side by side: both seats' poses at the same moment are next to each other. Each page
@@ -400,6 +401,19 @@ if (on("museum")) {
   await walkUntil(a, "s", (p) => p.x > 2300, 15000);
   await a.waitForTimeout(1500);
   check((await place(a)).includes("서울대공원"), "the exit leads back to the park", await place(a));
+  // the second gate on the school field, and the hall's mat back to the field
+  const sd = L.ZONE_DOORS.find((d) => d.floor === "M1" && d.from === "outdoor");
+  await teleport(a, (sd.mat.minX + sd.mat.maxX) / 2, sd.mat.maxZ + 1.4);
+  await a.waitForTimeout(3000);
+  await walkUntil(a, "w", (p) => p.x > 2000, 15000);
+  await a.waitForTimeout(1500);
+  check((await place(a)).includes("국립중앙박물관"), "the museum gate on the school field enters the museum", await place(a));
+  await teleport(a, (sd.back.minX + sd.back.maxX) / 2, sd.back.minZ - 1.2);
+  await a.waitForTimeout(2000);
+  await walkUntil(a, "s", (p) => p.x < 1000, 15000);
+  await a.waitForTimeout(1500);
+  const back = await pos(a);
+  check(back.x < 100 && Math.hypot(back.x - sd.out.x, back.z - sd.out.z) < 3, "the hall mat back to the field leads there", `${back.x.toFixed(1)},${back.z.toFixed(1)}`);
   await closeAll();
 }
 

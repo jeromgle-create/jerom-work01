@@ -49,6 +49,7 @@ function parkLabel(x: number, z: number) {
 
 /** Areas of the campus for the HUD label. */
 function campusLabel(x: number, z: number) {
+  if (Math.abs(x - L.SCHOOL_MUSEUM_GATE.x) < 4.5 && Math.abs(z - L.SCHOOL_MUSEUM_GATE.z) < 3.5) return "국립중앙박물관 입장문 (운동장)";
   if (x >= -36 && x <= 2 && z >= 7 && z <= 30) return "운동장";
   if (x >= -36 && x <= 4 && z > -19 && z < -9) return "중정 (전래 놀이터 · 텃밭)";
   if (x < -36 && z > 12 && z < 20) return "모래 놀이터";

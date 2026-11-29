@@ -1,4 +1,4 @@
-// Campus of the fictional 한빛초등학교, laid out after the schematic floor plan (north up):
+// Campus of the fictional 메타버스 초등학교, laid out after the schematic floor plan (north up):
 // north wing (북관) and south wing (남관) with a courtyard between them, the main building (본관)
 // to the east with the kindergarten wing and gym, the field to the south-west with stands, the
 // main gate on the south wall and the back gate in the north-west corner.
@@ -7,6 +7,8 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { Box, BoxInstances, ImageSign, Pole, Sign, box, circle, pushOut, type Collider, type V3 } from "./parts";
 import { CAMPUS_DOORS, OUTDOOR, PARK, PARK_GATE_MAT, SCHOOL_NAME } from "./zones";
+import { SCHOOL_MUSEUM_GATE, ZONE_DOORS } from "../shared/layout.js";
+import { MuseumGate, gateColliders } from "./museum/Gate";
 import { materials, worldMapped } from "./look";
 import { selfPos } from "./net";
 
@@ -54,6 +56,8 @@ const COLLIDERS: Collider[] = [
   box(-38.5, -31, 2, 2),
   box(38, -30, 2.6, 3),
   box(1.5, 32.3, 3, 2.4), // security office by the main gate
+  // the museum gate on the field
+  ...gateColliders(SCHOOL_MUSEUM_GATE.x, SCHOOL_MUSEUM_GATE.z, SCHOOL_MUSEUM_GATE.w),
 ];
 
 export function resolveCollisions(pos: THREE.Vector3) {
@@ -307,7 +311,7 @@ function Stands() {
       <Sign p={[(PODIUM.minX + PODIUM.maxX) / 2, 1.9, PODIUM.maxZ + 0.05]} size={[2.6, 0.5]} text="구령대" bg="#4f7cc0" fg="#ffffff" />
       <Box p={[FLAG.x, 0.15, FLAG.z]} s={[1, 0.3, 1]} c="#b8b2a6" />
       <Pole p={[FLAG.x, FLAG.z]} h={8} r={0.07} />
-      <Sign p={[FLAG.x + 0.9, 7.2, FLAG.z]} size={[1.8, 1.2]} text="한빛" bg="#2e8b57" fg="#ffffff" />
+      <Sign p={[FLAG.x + 0.9, 7.2, FLAG.z]} size={[1.8, 1.2]} text="메타" bg="#2e8b57" fg="#ffffff" />
     </>
   );
 }
@@ -389,6 +393,8 @@ function Grounds({ dark }: { dark: boolean }) {
     out.push({ p: [(g.minX + g.maxX) / 2, 0.04, (g.minZ + Math.min(g.maxZ, OUTDOOR.maxZ + 0.4)) / 2], s: [g.maxX - g.minX, 0.02, Math.min(g.maxZ, OUTDOOR.maxZ + 0.4) - g.minZ], c: "#e09f3e" });
     // entry mats
     for (const d of CAMPUS_DOORS) out.push({ p: [(d.mat.minX + d.mat.maxX) / 2, 0.04, (d.mat.minZ + d.mat.maxZ) / 2], s: [d.mat.maxX - d.mat.minX, 0.02, d.mat.maxZ - d.mat.minZ + 0.4], c: "#3bb273" });
+    // the museum door mat on the field
+    for (const d of ZONE_DOORS.filter((q) => q.from === "outdoor")) out.push({ p: [(d.mat.minX + d.mat.maxX) / 2, 0.04, (d.mat.minZ + d.mat.maxZ) / 2], s: [d.mat.maxX - d.mat.minX, 0.02, d.mat.maxZ - d.mat.minZ], c: "#3bb273" });
     return { out, bricks, beds };
   }, [dark]);
   return (
@@ -404,6 +410,8 @@ function Grounds({ dark }: { dark: boolean }) {
         size={[6.4, 1.6]}
         fallback={{ p: [(GATE.minX + GATE.maxX) / 2, 3.1, OUTDOOR.maxZ + 0.62], size: [6, 0.6], text: `${SCHOOL_NAME} 정문`, bg: "#2f5f9e", fg: "#ffffff" }}
       />
+      {/* the museum, straight from the field */}
+      <MuseumGate {...SCHOOL_MUSEUM_GATE} />
       <Sign p={[1.5, 1.6, 33.55]} size={[2.2, 0.45]} text="보안관실" bg="#ffffff" fg="#2f5f9e" />
       <Sign p={[(GATE.minX + GATE.maxX) / 2, 4.85, OUTDOOR.maxZ + 0.62]} size={[4.6, 0.55]} text={`▼ ${PARK.name} 가는 길`} bg="#e09f3e" fg="#ffffff" />
       <Sign p={[-38.5, 2.9, -29.95]} size={[2.4, 0.45]} text="후문 · 보안관실" bg="#ffffff" fg="#2f5f9e" />
