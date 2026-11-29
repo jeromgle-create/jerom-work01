@@ -12,6 +12,7 @@ import Joystick from "./Joystick";
 import { VoiceChat } from "./voice";
 import Minimap from "./Minimap";
 import ViewPad from "./ViewPad";
+import { setToon, toonOn, useToon } from "./toon";
 import { MuseumInfo } from "./museum/Museum";
 
 type JoinAck = { ok: true; selfId: string; now: number; wallet?: number; players: Player[] } | { ok: false; error: string };
@@ -54,6 +55,7 @@ export default function App() {
   const [cafeActions, setCafeActions] = useState<CafeAction[]>([]);
   const [menuOpen, setMenuOpen] = useState(false);
   const [wallet, setWallet] = useState(CAFE.wallet);
+  const toon = useToon();
   const [cafeMsg, setCafeMsg] = useState("");
   const talkCount = useRef<number[]>(NPCS.map(() => 0));
 
@@ -345,6 +347,7 @@ export default function App() {
       pos: () => ({ ...selfPos }),
       rides: () => Object.fromEntries(rides),
       zoom: () => view.zoom,
+      toon: () => toonOn(), // webtoon style for avatars (this browser)
       joy: () => ({ ...joyUi, el: !!document.querySelector(".joystick") }), // floating thumb joystick
       view: () => ({ yaw: view.yaw, pitch: view.pitch, zoom: view.zoom }), // camera turn / tilt / zoom
       order: () => ({ ...moveOrder }),
@@ -518,6 +521,9 @@ export default function App() {
       <div className="hud-top">
         <span className={connected ? "dot ok" : "dot"} />
         {connected ? `접속자 ${list.length}명` : "재연결 중…"}
+        <button type="button" className={toon ? "mini toon-btn on" : "mini toon-btn"} aria-pressed={toon} onClick={() => setToon(!toon)} title="아바타를 웹툰 스타일로">
+          🎨 웹툰 {toon ? "켜짐" : "꺼짐"}
+        </button>
         <details className="roster">
           <summary>목록</summary>
           <ul>

@@ -62,6 +62,14 @@ it proves every room is still reachable.
 (stairs and portals are generated). A new building also needs a campus door in `CAMPUS_DOORS` and a
 building mesh + collider in `School.tsx`. Mark ground floors `exit: true`.
 
+**Webtoon style (avatars only)** — `src/toon.ts`: per-viewer switch (`useToon`/`setToon`, localStorage
+`mv-toon`, button `.toon-btn` in the top bar, `__mvDebug.toon()`). `Human` rebuilds its clone when it
+flips: `outfitMaterial(..., toon)` uses `MeshToonMaterial` + a 3-step `toonRamp()` (same clothes shader;
+colours lifted ×1.45 because toon gets no environment light), `inkOutline()` = back-face SkinnedMesh
+sharing geometry + skeleton, pushed along the skinned normal after `#include <skinning_vertex>` (width
+= 0.6 % of the mesh's own bbox height: the X Bot's units are not metres), hair gets `inkShell`, eyes get
+bigger with a white glint. The world and museum scans stay realistic.
+
 **Museum (국립중앙박물관 가상 전시관)** — floor `M1` in `RAW_FLOORS` (building `MUSEUM_NAME`, no stairs:
 `pads()` returns null), reached from the park through `ZONE_DOORS` (a door in another zone, world
 coords; `PORTALS` uses `door.from`) — the mat lies between the pillars of `MuseumGate` (Park.tsx, `MUSEUM_GATE`
@@ -147,7 +155,7 @@ bash tests/run-all.sh stairs rides    # sim + bots + chosen e2e sections
 MV_URL=https://jerom-world.onrender.com node tests/live.mjs   # against production (no teleport there)
 ```
 
-`tests/e2e.mjs` sections: `sync stairs rides click pan zoom map voice cafe viewpad loops joystick museum`. Also look at screenshots
+`tests/e2e.mjs` sections: `sync stairs rides click pan zoom map voice cafe viewpad loops joystick museum toon`. Also look at screenshots
 (Playwright `page.screenshot`, phone emulation with `devices['iPhone 13']`) for visual changes —
 layout bugs (overlapping HUD, labels, occlusion) only show up visually.
 

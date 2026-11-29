@@ -1,7 +1,7 @@
 // Browser end-to-end checks with Playwright (software WebGL). Needs a running server.
 //   MV_URL=http://localhost:4100 node tests/e2e.mjs            # all sections
 //   node tests/e2e.mjs stairs rides                             # only some
-// Sections: sync, stairs, rides, click, pan, zoom, map, voice, cafe, viewpad, loops, joystick, museum
+// Sections: sync, stairs, rides, click, pan, zoom, map, voice, cafe, viewpad, loops, joystick, museum, toon
 // Note: software rendering runs at a few fps, so walking is slow; timeouts are generous.
 import * as L from "../shared/layout.js";
 import { check, done, join, launch, order, pan, place, pos, rides, round, selfId, teleport, touch, walkUntil, zoom } from "./lib.mjs";
@@ -371,6 +371,24 @@ if (on("museum")) {
   await walkUntil(a, "s", (p) => p.x > 2300, 15000);
   await a.waitForTimeout(1500);
   check((await place(a)).includes("서울대공원"), "the exit leads back to the park", await place(a));
+  await closeAll();
+}
+
+if (on("toon")) {
+  console.log("\n# webtoon style: a per-viewer switch for avatars, remembered in this browser");
+  const a = await open("웹툰");
+  check((await a.evaluate(() => window.__mvDebug.toon())) === false && (await a.textContent(".toon-btn")).includes("꺼짐"), "realistic avatars by default");
+  await a.click(".toon-btn");
+  await a.waitForTimeout(1500);
+  check((await a.evaluate(() => window.__mvDebug.toon())) === true && (await a.textContent(".toon-btn")).includes("켜짐"), "the button switches avatars to webtoon style");
+  await a.reload();
+  await a.fill("#nick", "웹툰2");
+  await a.click("button.primary");
+  await a.waitForSelector(".minimap", { timeout: 60000 });
+  check((await a.evaluate(() => window.__mvDebug.toon())) === true, "the choice is remembered after reloading");
+  await a.click(".toon-btn");
+  await a.waitForTimeout(800);
+  check((await a.evaluate(() => window.__mvDebug.toon())) === false, "and switches back");
   await closeAll();
 }
 
