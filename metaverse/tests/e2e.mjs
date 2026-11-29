@@ -388,33 +388,38 @@ if (on("toon")) {
   pages.push(b);
   await b.goto(SITE, { timeout: 90000 });
   await b.fill("#nick", "원피스");
-  await b.click("[data-top='dress']");
-  await b.click("[data-hat='beret']");
-  await b.click("[data-hair='twin']");
+  await b.click("[data-gender='f']");
+  for (const [slot, part] of [["head", "Formal"], ["top", "Formal"], ["legs", "Formal"], ["feet", "Suit"]]) await b.click(`[data-slot='${slot}'][data-part='${part}']`);
+  check(await b.isVisible(".join-preview canvas"), "the join screen shows a 3D preview of the avatar");
   await b.click("button.primary");
   await b.waitForSelector(".minimap", { timeout: 60000 });
   const a = await open("관찰");
   const bId = await selfId(b);
   const seen = await a.evaluate((id) => window.__mvDebug.players?.()[id]?.outfit ?? null, bId);
-  check(seen?.top === "dress" && seen?.hat === "beret" && seen?.hair === "twin", "clothes picked on the join screen are what others see", JSON.stringify(seen));
+  check(seen?.gender === "f" && seen?.head === "Formal" && seen?.top === "Formal" && seen?.feet === "Suit", "clothes picked on the join screen are what others see", JSON.stringify(seen));
   check((await style(a)) === "real" && (await a.textContent(".toon-btn")).includes("사실적"), "realistic avatars by default");
-  const face = await a.evaluate(() => (window.__mvHumans || []).slice(-1)[0]?.scene.getObjectByName("mixamorigHead")?.children.filter((c) => c.name === "nose" || c.name === "mouth").length ?? 0);
-  check(face === 2, "avatars have a nose and a mouth", `${face}`);
+  const face = await a.evaluate(() => (window.__mvHumans || []).slice(-1)[0]?.head?.children.filter((c) => c.name === "eye" || c.name === "mouth").length ?? 0);
+  check(face === 3, "avatars have drawn eyes and a mouth", `${face}`);
   const zmin = await a.evaluate(async () => {
     for (let i = 0; i < 30; i++) document.querySelector("canvas").dispatchEvent(new WheelEvent("wheel", { deltaY: -500, bubbles: true, cancelable: true }));
     return window.__mvDebug.view().zoom;
   });
   check(zmin < 0.2, "the wheel zooms in close (faces and clothes)", `${zmin}`);
   await a.evaluate(() => { for (let i = 0; i < 30; i++) document.querySelector("canvas").dispatchEvent(new WheelEvent("wheel", { deltaY: 300, bubbles: true, cancelable: true })); });
-  const sleeves = await a.evaluate(() => (window.__mvHumans || []).slice(-1)[0]?.scene.getObjectByName("mixamorigLeftArm")?.children.filter((c) => c.isMesh).length ?? 0);
-  check(sleeves > 0, "clothes are a layer over the arms (joints covered)", `${sleeves}`);
+  const parts = await a.evaluate(() => {
+    const h = (window.__mvHumans || []).slice(-1)[0];
+    const names = new Set();
+    h?.scene.traverse((o) => o.isSkinnedMesh && !o.name.endsWith("-ink") && names.add(o.parent.name.replace(/_\d+$/, "")));
+    return [...names];
+  });
+  check(parts.length === 4 && ["_head", "_top", "_legs", "_feet"].every((s) => parts.some((n) => n.endsWith(s))), "an avatar wears exactly one head, top, legs and shoes", parts.join(" "));
   await a.click(".toon-btn");
   await a.waitForTimeout(800);
   check((await style(a)) === "toon" && (await a.textContent(".toon-btn")).includes("웹툰"), "the button switches to webtoon");
   await a.click(".toon-btn");
   await a.waitForTimeout(800);
   check((await style(a)) === "cute" && (await a.textContent(".toon-btn")).includes("애니풍"), "and then to cute anime style");
-  const head = await a.evaluate(() => (window.__mvHumans || []).slice(-1)[0]?.scene.getObjectByName("mixamorigHead")?.scale.x ?? 0);
+  const head = await a.evaluate(() => (window.__mvHumans || []).slice(-1)[0]?.head?.scale.x ?? 0);
   check(head > 1.3, "cute style: big round heads", `${head}`);
   await a.click(".toon-btn");
   await a.waitForTimeout(800);
@@ -425,8 +430,9 @@ if (on("toon")) {
   await a.click("button.primary");
   await a.waitForSelector(".minimap", { timeout: 60000 });
   check((await style(a)) === "retro", "the style is remembered after reloading");
-  await a.click(".toon-btn");
-  await a.waitForTimeout(800);
+  // (right after joining the page is busy building everyone: press the button without waiting for it to settle)
+  await a.evaluate(() => document.querySelector(".toon-btn").click());
+  await a.waitForFunction(() => window.__mvDebug.style() === "real", null, { timeout: 30000 }).catch(() => {});
   check((await style(a)) === "real", "and cycles back to realistic");
   await closeAll();
 }

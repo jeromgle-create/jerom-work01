@@ -62,36 +62,24 @@ it proves every room is still reachable.
 (stairs and portals are generated). A new building also needs a campus door in `CAMPUS_DOORS` and a
 building mesh + collider in `School.tsx`. Mark ground floors `exit: true`.
 
-**Avatar styles and clothes** — `src/toon.ts`: `AvatarStyle` "real" | "toon" | "cute" | "retro", per viewer
-(`useAvatarStyle`, `nextStyle`, localStorage `mv-style`, top-bar `.toon-btn`, `__mvDebug.style()`). `Human`
-rebuilds its clone when the style or outfit changes. Toon: `MeshToonMaterial` + 3-step `toonRamp()`, colours
-×1.45, black `inkOutline()` (back-face SkinnedMesh sharing geometry + skeleton, pushed along the skinned
-normal after `#include <skinning_vertex>`; width = share of the mesh's own bbox height — X Bot units are not
-metres). Cute: body ×0.8, head bone scaled ×1.6 every frame after `mixer.update` (the clips have scale
-tracks), 4-step `softToonRamp()`, slight pastel (0.1), thin brown ink, brown eyes, blush, rounder hair.
-Retro (generic 70s–80s TV anime, no specific characters): 2-step `flatRamp()` (`rampFor(style)` picks the
-ramp), warm faded tint (`tint` uniform, 0.14), bold dark-brown ink (0.0085 × bbox), body ×0.96, head ×1.15,
-big white eyes with black pupils (pupil on the white's front, z ≈ 1.42 of radius 1.5, or it hides inside),
-thick box brows, cone hair spikes on the head bone (only the fringe ones under a hat).
-Clothes: `shared/outfits.js` (`TOPS`, `HATS`, `cleanOutfit` on the server: "auto"/unknown → random),
-picked on the join screen (remembered `mv:outfit`), sent in `join`, in `publicPlayer.outfit`; `Human` gets
-`outfit` — the clothes shader takes `top` (sleeves, collar + tie, bib + straps, dress/raincoat length, boots),
-plus parts on bones: skirt / coat flare on `mixamorigHips`, hood on `mixamorigNeck`, hats on `mixamorigHead`
-(`makeHat`, cm units). Tops also include suit / gown / hanbok (TOP_ID 6–8; `look.skirt` = chima colour from
-`CHIMA` or the darker player colour). `dressUp()` adds a cloth layer so the mannequin's joint rings never
-show: tubes on arm / leg bones (`tube(len, r0, r1, mat, "x+"|"x-"|"y-")`, arms run ±x and legs -y in the bind
-pose; X Bot sizes: upper arm 27.8 cm r≈7, forearm 28.3 r≈6, thigh 44.4 r≈10, shin 44.5 r≈8), balls at
-shoulder / elbow / knee, a waist band on Spine, a trouser seat on Hips, flared cones for skirts (gown from
-Hips, chima from Spine1), ink shells grown radially only. Torso: two elliptical ring-stack shells (`ringStack`, `HIPS_RINGS` on Hips, `CHEST_RINGS` on Spine1,
-measured body half-width / depth / centre + ~1.3 cm) hide the mannequin torso; the ink copy is the same
-stack grown and BackSide (keep the winding outward). Details (tie, shirt V, bib, buttons, dongjeong) are flat
-boxes at `frontZ(y)`. Hair: `HAIRS` in outfits.js (short, buzz, bob, long, ponytail, twin, bun, curly),
-picked on the join screen (`data-hair`), `outfit.hair`; `hairPieces()` adds curtains / tails / bun / curls
-on the head bone (bun drops low under a hat; retro spikes only for short / buzz).
-Zoom: `ZOOM_MIN` 0.12 but never nearer than 1.8 m (`zMin` from the zone's camera offset); close in the
-camera rises to face height and looks at the chest (World.tsx camera follow).
-Face on the head bone for every style: eyes,
-`nose`, `mouth` (half torus, face front z ≈ 13.7 cm); realistic eyes are white + iris + brows.
+**Avatars** — `src/Human.tsx` builds every person from Quaternius' CC0 modular characters:
+`public/models/avatars/{male,female}.glb` (built by `scripts/avatars/build.mjs`: 8 characters per kit merged
+onto one skeleton, parts named `<Character>_<head|top|legs|feet>`, clips Idle/Walk/Run/Wave/Interact,
+meshopt). The outfit is `{ gender: "m"|"f", head, top, legs, feet }` (part = character id;
+`shared/outfits.js` `GENDERS`, `PARTS`, `SLOTS`, `cleanOutfit` on the server, `seededOutfit(seed)` for NPCs /
+old clients). Join screen: body type + 4 part pickers (`data-gender`, `data-slot` + `data-part`), a turning
+3D preview (`JoinPreview.tsx`), remembered `mv:avatar`. `Human` clones the kit, removes the other parts,
+tints the top's biggest non-skin material with the player colour, converts materials per style
+(`styled()`), adds ink outlines, and puts canvas-drawn eye / mouth decals on the `Head` bone where the
+head mesh's "Eye" (men) / "Brown" (women, lower 60 % = eyes, not brows) vertices are; the eyes blink.
+Bone names are sanitised by three (`UpperArm.R` → `UpperArmR`). Poses the clips lack (sitting legs, cup
+hold / table / mouth, lap) are `Aim`s in `hands.ts`: directions for the upper and lower limb bone in the
+body frame (x = the limb's outward side, y up, z forward), applied by `aim()` after `mixer.update` — rig
+independent, tune them with `window.__mvArm` / `__mvArmForce` in test builds. Grip = wrist→Middle1 at 0.8.
+Styles: `src/toon.ts` `AvatarStyle` "real" | "toon" | "cute" | "retro" (per viewer, `mv-style`, `.toon-btn`):
+toon = 3-band `MeshToonMaterial` + black `inkOutline()`; cute = body ×0.8, `Head` bone ×1.6 each frame,
+4 soft bands, pastel, thin brown ink; retro = 2 bands, warm tint, bold brown ink, head ×1.15.
+Zoom: `ZOOM_MIN` 0.12 but never nearer than 1.8 m; close in the camera rises to face height.
 Regulars wear `NPC_OUTFITS` (Cafe.tsx). `__mvDebug.players()`, `__mvHumans` (test builds).
 
 **Museum (국립중앙박물관 가상 전시관)** — floor `M1` in `RAW_FLOORS` (building `MUSEUM_NAME`, no stairs:
