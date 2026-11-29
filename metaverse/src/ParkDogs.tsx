@@ -10,7 +10,7 @@ import { buildAnimal } from "./cafe/models.js";
 import { PARK } from "../shared/layout.js";
 import { remoteTargets, selfPos, serverNow } from "./net";
 
-/** 산책로: 코끼리열차 도로(LOOP, 반폭 1.7 m) 안쪽과 호숫가(LAKE r 16 + 흙 1.2 m) 사이 잔디. 공원 기준 좌표. */
+/** 산책로: 순환열차 도로(LOOP, 반폭 1.7 m) 안쪽과 호숫가(LAKE r 16 + 흙 1.2 m) 사이 잔디. 공원 기준 좌표. */
 export const DOG_PATH = { x: 8, z: 4, rx: 23.6, rz: 20.6 };
 const MEAN_R = (DOG_PATH.rx + DOG_PATH.rz) / 2;
 /** 한 주기(초): 걷기 WALK초 → 서서 꼬리 흔들기 WAG초 → 앉기 SIT초. */

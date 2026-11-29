@@ -181,7 +181,7 @@ const pen = walkPath({ x: P, z: 52 }, { x: P + 28, z: -25 });
 check(pen.result === "arrived" && pen.end.x - P > 34, "path: click inside the giraffe pen stops outside the fence", pen.end && `x=${(pen.end.x - P).toFixed(1)}`);
 // ---------- park dogs and lawn cafe ----------
 {
-  // dogs: the lake trail stays on free ground, off the elephant-train road and out of the water
+  // dogs: the lake trail stays on free ground, off the train road and out of the water
   const LOOP = { x: 8, z: 4, rx: 27, rz: 24 };
   let free = true, road = false;
   for (let k = 0; k < 400; k++) {

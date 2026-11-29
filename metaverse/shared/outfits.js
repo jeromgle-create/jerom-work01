@@ -18,10 +18,21 @@ export const HATS = [
   { id: "cap", name: "야구모자", icon: "🧢" },
   { id: "beanie", name: "털모자", icon: "🧶" },
 ];
+export const HAIRS = [
+  { id: "short", name: "짧은머리", icon: "💇" },
+  { id: "buzz", name: "스포츠", icon: "🧑" },
+  { id: "bob", name: "단발", icon: "👩" },
+  { id: "long", name: "긴머리", icon: "👱‍♀️" },
+  { id: "ponytail", name: "포니테일", icon: "🎀" },
+  { id: "twin", name: "양갈래", icon: "👧" },
+  { id: "bun", name: "올림머리", icon: "🍡" },
+  { id: "curly", name: "곱슬", icon: "🌀" },
+];
 const pick = (list) => list[Math.floor(Math.random() * list.length)].id;
 /** A valid outfit from what the client sent ("auto" or anything unknown → a random one). */
 export function cleanOutfit(o) {
   const top = TOPS.some((t) => t.id === o?.top) ? o.top : pick(TOPS);
   const hat = HATS.some((h) => h.id === o?.hat) ? o.hat : pick(HATS);
-  return { top, hat };
+  const hair = HAIRS.some((h) => h.id === o?.hair) ? o.hair : pick(HAIRS);
+  return { top, hat, hair };
 }

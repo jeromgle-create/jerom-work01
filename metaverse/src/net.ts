@@ -58,7 +58,7 @@ export const view = {
 export const viewPad = { yaw: 0, pitch: 0, zoom: 0, panX: 0, panY: 0 };
 export const PITCH_MIN = 0.12; // lowest camera elevation (rad above the ground)
 export const PITCH_MAX = 1.5; // almost straight down
-export const ZOOM_MIN = 0.5;
+export const ZOOM_MIN = 0.12; // pinch in / wheel: close enough to see faces and clothes
 export const ZOOM_MAX = 8; // pinch out / wheel: up to 8x the default camera distance
 
 /** Click / tap-to-move order from the pointer handler to the local player (seq bumps on each click). */

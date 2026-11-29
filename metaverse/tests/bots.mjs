@@ -68,27 +68,30 @@ const station = (ride, end) => {
   return { x: L.PARK.cx + (x0 + x1) / 2, z: (z0 + z1) / 2 };
 };
 const ask = (b, m) => new Promise((r) => b.s.emit("ride:start", m, r));
+const TR = L.PARK_RIDES.findIndex((r) => r.name === "호수 순환열차");
+const LI = L.PARK_RIDES.findIndex((r) => r.name === "스카이리프트");
+check(!L.PARK_RIDES.some((r) => r.name === "코끼리열차"), "ride: the elephant train is gone");
 const t1 = await bot("T1", 0, 0);
-check(!(await ask(t1, { ride: 0, dir: "ab" })).ok, "ride: refused far from the station");
-const st = station(0, "a");
+check(!(await ask(t1, { ride: TR, dir: "ab" })).ok, "ride: refused far from the station");
+const st = station(TR, "a");
 move(t1, st.x, st.z);
 const t2 = await bot("T2", st.x + 0.5, st.z);
 await wait(300);
 check(!(await ask(t1, { ride: 9, dir: "ab" })).ok, "ride: unknown ride refused");
-const r1 = await ask(t1, { ride: 0, dir: "ab" });
-const r2 = await ask(t2, { ride: 0, dir: "ab" });
+const r1 = await ask(t1, { ride: TR, dir: "ab" });
+const r2 = await ask(t2, { ride: TR, dir: "ab" });
 check(r1.ok && r2.ok && r1.vehicle === r2.vehicle && r1.start === r2.start && r1.seat === 0 && r2.seat === 1, "ride: friends at the same station share one train (seats 0/1, same departure)", `${r1.vehicle}/${r2.vehicle}`);
 check(r1.start - Date.now() > 5000, "ride: the train waits at the station before leaving", `${((r1.start - Date.now()) / 1000).toFixed(1)} s`);
-check(!(await ask(t1, { ride: 0, dir: "ab" })).ok, "ride: boarding twice is refused");
+check(!(await ask(t1, { ride: TR, dir: "ab" })).ok, "ride: boarding twice is refused");
 let ended = false;
 t1.s.on("ride", (r) => r.id === t1.s.id && r.ride === null && (ended = true));
 t1.s.emit("ride:end");
 await wait(400);
 check(ended, "ride: ride:end clears the rider for everyone");
-const top = station(1, "b");
+const top = station(LI, "b");
 const [c1, c2, c3] = [await bot("C1", top.x, top.z), await bot("C2", top.x + 0.5, top.z), await bot("C3", top.x - 0.5, top.z)];
 await wait(300);
-const [l1, l2, l3] = [await ask(c1, { ride: 1, dir: "ba" }), await ask(c2, { ride: 1, dir: "ba" }), await ask(c3, { ride: 1, dir: "ba" })];
+const [l1, l2, l3] = [await ask(c1, { ride: LI, dir: "ba" }), await ask(c2, { ride: LI, dir: "ba" }), await ask(c3, { ride: LI, dir: "ba" })];
 check(l1.vehicle === l2.vehicle && l3.ok && l3.vehicle !== l1.vehicle, "ride: lift chairs seat two; the third rider gets the next chair");
 // round trips: lake loop train and swan boats board and land at the same stop
 for (const name of ["호수 순환열차", "오리배"]) {
@@ -182,10 +185,10 @@ check((await cafeAsk(g2, "cafe:sit", { seat: 0 })).ok === false, "cafe: sitting 
 // clothes: what the join screen sends is kept; anything else becomes a valid random outfit
 {
   const ask = (outfit) => new Promise((r) => { const s = io(URL, { transports: ["websocket"] }); s.emit("join", { name: "O", outfit }, (a) => { const me = a.players.find((p) => p.id === a.selfId)?.outfit; s.close(); r(me); }); });
-  const kept = await ask({ top: "overalls", hat: "straw" });
+  const kept = await ask({ top: "overalls", hat: "straw", hair: "bun" });
   const junk = await ask({ top: "<script>", hat: 42 });
   const tops = ["tee", "hoodie", "uniform", "dress", "overalls", "raincoat", "suit", "gown", "hanbok"], hats = ["none", "straw", "beret", "cap", "beanie"];
-  check(kept?.top === "overalls" && kept?.hat === "straw", "outfit: the picked clothes are kept", JSON.stringify(kept));
+  check(kept?.top === "overalls" && kept?.hat === "straw" && kept?.hair === "bun", "outfit: the picked clothes and hairstyle are kept", JSON.stringify(kept));
   const formal = await Promise.all(["suit", "gown", "hanbok"].map((top) => ask({ top, hat: "none" })));
   check(formal.every((o, i) => o?.top === ["suit", "gown", "hanbok"][i]), "outfit: suit, long dress and hanbok are accepted", JSON.stringify(formal));
   check(tops.includes(junk?.top) && hats.includes(junk?.hat), "outfit: unknown values become a valid random outfit", JSON.stringify(junk));

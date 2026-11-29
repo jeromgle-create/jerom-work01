@@ -1,6 +1,6 @@
 ---
 name: hanbit-metaverse
-description: Work on the 한빛초등학교 metaverse in metaverse/ (Vite + React Three Fiber client, Express + Socket.IO server, deployed on Render as jerom-world). Use this skill for ANY change to that app - adding or moving rooms, floors, buildings or park attractions, editing the floor plan data, chat / meeting / voice behaviour, rides (elephant train, sky lift), minimap, click-to-move, camera pan/zoom, mobile controls, graphics / realism (sky, lighting, textures, buildings, trees), avatars / characters, anti-cheat (teleport, speed check), bug fixes, testing, or deploying - even when the user only says "메타버스", "학교 맵", "교실 추가", "대공원", "그래픽", "캐릭터", "순간이동", "배포해줘" or names a room without mentioning code.
+description: Work on the 한빛초등학교 metaverse in metaverse/ (Vite + React Three Fiber client, Express + Socket.IO server, deployed on Render as jerom-world). Use this skill for ANY change to that app - adding or moving rooms, floors, buildings or park attractions, editing the floor plan data, chat / meeting / voice behaviour, rides (lake loop train, swan boats, sky lift), minimap, click-to-move, camera pan/zoom, mobile controls, graphics / realism (sky, lighting, textures, buildings, trees), avatars / characters, anti-cheat (teleport, speed check), bug fixes, testing, or deploying - even when the user only says "메타버스", "학교 맵", "교실 추가", "대공원", "그래픽", "캐릭터", "순간이동", "배포해줘" or names a room without mentioning code.
 ---
 
 # 한빛초등학교 metaverse
@@ -82,7 +82,15 @@ plus parts on bones: skirt / coat flare on `mixamorigHips`, hood on `mixamorigNe
 show: tubes on arm / leg bones (`tube(len, r0, r1, mat, "x+"|"x-"|"y-")`, arms run ±x and legs -y in the bind
 pose; X Bot sizes: upper arm 27.8 cm r≈7, forearm 28.3 r≈6, thigh 44.4 r≈10, shin 44.5 r≈8), balls at
 shoulder / elbow / knee, a waist band on Spine, a trouser seat on Hips, flared cones for skirts (gown from
-Hips, chima from Spine1), ink shells grown radially only. Face on the head bone for every style: eyes,
+Hips, chima from Spine1), ink shells grown radially only. Torso: two elliptical ring-stack shells (`ringStack`, `HIPS_RINGS` on Hips, `CHEST_RINGS` on Spine1,
+measured body half-width / depth / centre + ~1.3 cm) hide the mannequin torso; the ink copy is the same
+stack grown and BackSide (keep the winding outward). Details (tie, shirt V, bib, buttons, dongjeong) are flat
+boxes at `frontZ(y)`. Hair: `HAIRS` in outfits.js (short, buzz, bob, long, ponytail, twin, bun, curly),
+picked on the join screen (`data-hair`), `outfit.hair`; `hairPieces()` adds curtains / tails / bun / curls
+on the head bone (bun drops low under a hat; retro spikes only for short / buzz).
+Zoom: `ZOOM_MIN` 0.12 but never nearer than 1.8 m (`zMin` from the zone's camera offset); close in the
+camera rises to face height and looks at the chest (World.tsx camera follow).
+Face on the head bone for every style: eyes,
 `nose`, `mouth` (half torus, face front z ≈ 13.7 cm); realistic eyes are white + iris + brows.
 Regulars wear `NPC_OUTFITS` (Cafe.tsx). `__mvDebug.players()`, `__mvHumans` (test builds).
 
@@ -117,7 +125,8 @@ at seat height. Lift mats sit under the waiting chair, landings beside the arriv
 ambient chairs; `LiftStation` (platform, bullwheel, drive housing, frame, roof), towers with crossarms
 and sheave trains, shared `Chair`. Lift mats are drawn on the platform (y 0.13).
 
-**Park changes** — scenery/colliders in `Park.tsx` (park-local coords), quick-travel/ride stations
+**Park changes** — (the elephant train was removed at the user's request; rides are now the sky lift,
+the lake loop train and swan boats — find rides by `name`, never by index) — scenery/colliders in `Park.tsx` (park-local coords), quick-travel/ride stations
 in `PARK_RIDES` + paths/durations in `RIDES` (layout). Keep fences as colliders so pens stay closed.
 
 **Zoom range** — `ZOOM_MAX` in `src/net.ts` (now 8). Going higher also needs the Canvas camera

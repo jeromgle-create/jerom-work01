@@ -53,7 +53,7 @@ type Props = {
   /** publish the right hand's world position under this key (see hands.ts) */
   hand?: string;
   /** clothes picked on the join screen (shared/outfits.js) */
-  outfit?: { top: string; hat: string } | null;
+  outfit?: { top: string; hat: string; hair?: string } | null;
   fallback: ReactNode;
 };
 
@@ -203,6 +203,85 @@ function makeHat(kind: string, color: string, style: AvatarStyle) {
   return g;
 }
 
+/**
+ * Hairstyles on the head bone (cm; the head is a ~13 cm ball centred near (0, 11, -1), the face is +z):
+ * curtains for bob / long hair (open at the face), tails, a bun, curls.
+ */
+function hairPieces(kind: string, mat: THREE.Material, hat: boolean) {
+  const out: THREE.Mesh[] = [];
+  const curtain = (h: number, y: number, r1: number) => {
+    // a cylinder's angle 0 is +z (the face): leave a 100° opening there
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(13.4, r1, h, 22, 1, true, 0.9, Math.PI * 2 - 1.8), mat);
+    m.position.set(0, y, -1.6);
+    m.scale.z = 1.06;
+    (m.material as THREE.Material).side = THREE.DoubleSide;
+    return m;
+  };
+  const blob = (r: number, x: number, y: number, z: number, sx = 1, sy = 1, sz = 1, rx = 0, rz = 0) => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), mat);
+    m.position.set(x, y, z);
+    m.scale.set(sx, sy, sz);
+    m.rotation.set(rx, 0, rz);
+    return m;
+  };
+  if (kind === "bob") out.push(curtain(14, 8.5, 14.6));
+  if (kind === "long") out.push(curtain(32, 0.5, 16.5));
+  if (kind === "ponytail") out.push(blob(2.8, 0, 15, -13.8), blob(5.6, 0, 4, -18, 0.7, 1.9, 0.7, -0.35));
+  if (kind === "twin")
+    for (const s of [-1, 1]) out.push(blob(2.6, s * 12.4, 13.5, -3.5), blob(5.4, s * 16, 4, -4, 0.62, 1.8, 0.62, 0, s * 0.3));
+  if (kind === "bun") out.push(hat ? blob(5.6, 0, 9, -14.5) : blob(6.6, 0, 24, -7.5)); // under a hat: a low bun
+  if (kind === "curly")
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2, up = i % 2 ? 0.55 : 0.95; // two rings of curls round the crown
+      const r = 12.4 * Math.cos(up * 0.9);
+      if (Math.cos(a) > 0.75 && up < 0.7) continue; // keep the face clear
+      out.push(blob(4.4, Math.sin(a) * r, 12.8 + 12.4 * Math.sin(up * 0.9) - 1, -1.4 + Math.cos(a) * r));
+    }
+  if (kind === "curly" && !hat) out.push(blob(5.5, 0, 24.5, -2));
+  return out;
+}
+
+/** A torso cross-section: world height (cm), half width, half depth, centre z. */
+type Ring = [number, number, number, number];
+/** Bind-pose world position (y, z, cm) of the bones the shells hang on. */
+const BONE_AT: Record<string, [number, number]> = { Hips: [104, 2.1], Spine1: [124.3, 1.2] };
+// measured on the X Bot (half width / depth of the body at each height) plus about 1.3 cm of cloth
+const HIPS_RINGS: Ring[] = [[97, 18.2, 14.6, -0.9], [104, 18.4, 14.2, -1.2], [110, 16.4, 13, 0], [117, 15.4, 12.8, 1]];
+const CHEST_RINGS: Ring[] = [
+  [111, 15.8, 13.2, 0.4], [120, 15, 13.6, 1.6], [128, 15.4, 14.2, 2], [134, 16.6, 14, 1], [140, 18, 13.8, -1],
+  [145, 17.8, 11.8, -3], [150, 16, 9.2, -4.2], [153, 12.5, 7.6, -3.8], [155.5, 7.6, 6.2, -2.8],
+];
+/** z of the chest's front at a height (for flat details: tie, buttons, bib). */
+function frontZ(wy: number) {
+  const r = CHEST_RINGS;
+  for (let i = 1; i < r.length; i++)
+    if (wy <= r[i][0]) {
+      const t = (wy - r[i - 1][0]) / (r[i][0] - r[i - 1][0]);
+      return THREE.MathUtils.lerp(r[i - 1][2] + r[i - 1][3], r[i][2] + r[i][3], Math.max(0, t));
+    }
+  return r[r.length - 1][2] + r[r.length - 1][3];
+}
+/** An open tube through elliptical rings (bone-local: y and z relative to the bone), `grow` cm bigger. */
+function ringStack(rings: Ring[], at: [number, number], grow: number, seg = 24) {
+  const pos: number[] = [];
+  const idx: number[] = [];
+  for (const [y, a, b, c] of rings)
+    for (let i = 0; i <= seg; i++) {
+      const t = (i / seg) * Math.PI * 2;
+      pos.push(Math.sin(t) * (a + grow), y - at[0], c - at[1] + Math.cos(t) * (b + grow));
+    }
+  for (let j = 0; j < rings.length - 1; j++)
+    for (let i = 0; i < seg; i++) {
+      const p = j * (seg + 1) + i, q = p + seg + 1;
+      idx.push(p, p + 1, q, p + 1, q + 1, q); // outward-facing (the ink copy draws only its far side)
+    }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
 /** A cloth tube along a bone (bone units: cm; arms run along ±x, legs along -y in the bind pose). */
 function tube(len: number, r0: number, r1: number, mat: THREE.Material, axis: "x+" | "x-" | "y-", from = 0) {
   // r0 at the joint end, r1 at the far end (a cylinder's top is +y: up for legs, rotated out for arms)
@@ -255,11 +334,44 @@ function dressUp(scene: THREE.Object3D, top: string, look: Look, color: string, 
       if (top === "hanbok" || top === "suit") add(bone(side + "ForeArm"), tube(2.4, 5.9, 5.9, mat(top === "hanbok" ? "#f4f1ea" : "#f2f2f2"), axis, 26.4), false);
     } else add(bone(side + "Arm"), tube(13, 7.8, 7.2, sleeve, axis, -1));
   }
-  // the waist joint ring, in what the body wears there (the long skirts cover it anyway)
-  if (top !== "gown" && top !== "hanbok") {
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(13.6, 13.8, 9, 18), mat(top === "overalls" ? "#3d6199" : shirt));
-    band.scale.z = 0.78;
-    add(bone("Spine"), band, false);
+  // The body: two shells (hips, chest) that hide the mannequin's torso, its waist ring and seams.
+  const inkGrow = style === "retro" ? 1.4 : style === "cute" ? 0.55 : 0.8;
+  const shell = (parent: string, levels: Ring[], c: string) => {
+    const p = bone(parent);
+    if (!p) return;
+    const b = BONE_AT[parent];
+    const m = new THREE.Mesh(ringStack(levels, b, 0), mat(c));
+    m.castShadow = true;
+    p.add(m);
+    if (ink) p.add(new THREE.Mesh(ringStack(levels, b, inkGrow), new THREE.MeshBasicMaterial({ color: ink, side: THREE.BackSide })));
+  };
+  const lowerC = top === "overalls" ? "#3d6199" : shirt;
+  if (top !== "gown" && top !== "hanbok") shell("Hips", HIPS_RINGS, lowerC);
+  shell("Spine1", CHEST_RINGS, shirt);
+  // front details, flat on the chest (Spine1 frame; z = front of the shell at that height)
+  const front = (wy: number) => frontZ(wy) - BONE_AT.Spine1[1] + 0.3;
+  const flat = (w: number, y0: number, y1: number, c: string, x = 0, rz = 0) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, y1 - y0, 0.6), mat(c));
+    m.position.set(x, (y0 + y1) / 2 - BONE_AT.Spine1[0], front((y0 + y1) / 2));
+    m.rotation.z = rz;
+    m.rotation.x = Math.atan2(frontZ(y1) - frontZ(y0), y1 - y0) * -1; // lie along the chest's slope
+    bone("Spine1")?.add(m);
+    return m;
+  };
+  if (top === "suit" || top === "uniform") {
+    flat(7, 137, 150, "#f4f4f2"); // shirt
+    flat(2.4, 127, 148, top === "suit" ? look.shirt : look.shirt); // tie in your colour
+    if (top === "suit") for (const y of [124, 119]) flat(1.4, y, y + 1.4, "#111111", 3.5);
+    else for (const s of [-1, 1]) flat(5, 145, 150, "#f4f4f2", s * 3.2, s * 0.5); // collar points
+  }
+  if (top === "overalls") {
+    flat(15, 117, 133, "#3d6199"); // bib
+    for (const s of [-1, 1]) flat(2.6, 128, 147, "#3d6199", s * 6.5);
+  }
+  if (top === "hoodie") flat(13, 112, 120, "#" + new THREE.Color(shirt).multiplyScalar(0.8).getHexString());
+  if (top === "raincoat") for (const y of [118, 126, 134, 142]) flat(1.6, y, y + 1.6, "#3a3a3a", 1.5);
+  if (top === "hanbok") {
+    for (const s of [-1, 1]) flat(2.4, 136, 151, "#f6f3ec", s * 2.8, s * 0.55); // white collar band (dongjeong)
   }
   // trouser legs (none under skirts and the short dress)
   const pants = top === "overalls" ? "#3d6199" : top === "uniform" ? "#6b6d77" : top === "suit" ? SUIT : top === "raincoat" ? look.pants : look.pants;
@@ -322,6 +434,7 @@ function HumanModel({ color, riding, arm, hand, seed = "", outfit }: Props) {
   const root = useRef<THREE.Group>(null);
   const top = outfit?.top ?? "tee";
   const hat = outfit?.hat ?? "none";
+  const hairKind = outfit?.hair ?? "short";
 
   const { scene, scale } = useMemo(() => {
     const scene = cloneSkinned(model.scene) as THREE.Group;
@@ -373,6 +486,7 @@ function HumanModel({ color, riding, arm, hand, seed = "", outfit }: Props) {
         // big eyes with a white sparkle; cute: warm brown eyes, rounder hair and rosy cheeks
         const white = new THREE.MeshBasicMaterial({ color: "#ffffff" });
         if (style === "retro") {
+          const spiky = hairKind === "short" || hairKind === "buzz";
           // big round white eyes with black pupils, thick brows, chunky spiky hair
           const pupil = new THREE.MeshBasicMaterial({ color: "#111111" });
           for (const e of eyes) {
@@ -401,7 +515,7 @@ function HumanModel({ color, riding, arm, hand, seed = "", outfit }: Props) {
             [-4, 22, 9, 0.35, 0.9], [4, 22, 9, -0.35, 0.9], [0, 23, -8, 0, -0.8],
           ];
           // under a hat only the fringe spikes show (the crown ones would poke through)
-          for (const [x, y, z, rz, rx] of hat === "none" ? spikes : spikes.filter((q) => q[2] > 5)) {
+          for (const [x, y, z, rz, rx] of !spiky ? [] : hat === "none" ? spikes : spikes.filter((q) => q[2] > 5)) {
             const sp = new THREE.Mesh(new THREE.ConeGeometry(4.2, 9, 6), hairMat);
             sp.position.set(x, y, z);
             sp.rotation.set(rx, 0, rz);
@@ -465,11 +579,22 @@ function HumanModel({ color, riding, arm, hand, seed = "", outfit }: Props) {
       mouth.name = "mouth";
       nose.name = "nose";
       head.add(hair, fringe, ...eyes, nose, mouth);
+      // the picked hairstyle: extra pieces around the base cap
+      if (hairKind === "buzz") {
+        hair.scale.multiply(new THREE.Vector3(0.97, 0.82, 0.98));
+        fringe.visible = false;
+      }
+      const ink = style === "real" ? null : style === "cute" ? "#5a3d2b" : style === "retro" ? "#2b1a10" : "#151515";
+      for (const m of hairPieces(hairKind, hairMat, hat !== "none")) {
+        m.castShadow = true;
+        head.add(m);
+        if (ink) head.add(inkShell(m, style === "cute" ? 1.04 : 1.07, ink));
+      }
       if (hat !== "none") head.add(makeHat(hat, color, style));
     }
     if (import.meta.env.VITE_MV_DEBUG === "1") ((window as unknown as { __mvHumans?: object[] }).__mvHumans ??= []).push({ seed, top, scene }); // tests: inspect avatars
     return { scene, scale };
-  }, [model, color, seed, style, top, hat]);
+  }, [model, color, seed, style, top, hat, hairKind]);
 
   const mixer = useMemo(() => new THREE.AnimationMixer(scene), [scene]);
   const actions = useMemo(() => {
