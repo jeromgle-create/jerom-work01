@@ -394,6 +394,10 @@ if (on("toon")) {
   const seen = await a.evaluate((id) => window.__mvDebug.players?.()[id]?.outfit ?? null, bId);
   check(seen?.top === "dress" && seen?.hat === "beret", "clothes picked on the join screen are what others see", JSON.stringify(seen));
   check((await style(a)) === "real" && (await a.textContent(".toon-btn")).includes("사실적"), "realistic avatars by default");
+  const face = await a.evaluate(() => (window.__mvHumans || []).slice(-1)[0]?.scene.getObjectByName("mixamorigHead")?.children.filter((c) => c.name === "nose" || c.name === "mouth").length ?? 0);
+  check(face === 2, "avatars have a nose and a mouth", `${face}`);
+  const sleeves = await a.evaluate(() => (window.__mvHumans || []).slice(-1)[0]?.scene.getObjectByName("mixamorigLeftArm")?.children.filter((c) => c.isMesh).length ?? 0);
+  check(sleeves > 0, "clothes are a layer over the arms (joints covered)", `${sleeves}`);
   await a.click(".toon-btn");
   await a.waitForTimeout(800);
   check((await style(a)) === "toon" && (await a.textContent(".toon-btn")).includes("웹툰"), "the button switches to webtoon");

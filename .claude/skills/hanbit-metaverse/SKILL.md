@@ -77,7 +77,14 @@ Clothes: `shared/outfits.js` (`TOPS`, `HATS`, `cleanOutfit` on the server: "auto
 picked on the join screen (remembered `mv:outfit`), sent in `join`, in `publicPlayer.outfit`; `Human` gets
 `outfit` — the clothes shader takes `top` (sleeves, collar + tie, bib + straps, dress/raincoat length, boots),
 plus parts on bones: skirt / coat flare on `mixamorigHips`, hood on `mixamorigNeck`, hats on `mixamorigHead`
-(`makeHat`, cm units). Regulars wear `NPC_OUTFITS` (Cafe.tsx). `__mvDebug.players()`, `__mvHumans` (test builds).
+(`makeHat`, cm units). Tops also include suit / gown / hanbok (TOP_ID 6–8; `look.skirt` = chima colour from
+`CHIMA` or the darker player colour). `dressUp()` adds a cloth layer so the mannequin's joint rings never
+show: tubes on arm / leg bones (`tube(len, r0, r1, mat, "x+"|"x-"|"y-")`, arms run ±x and legs -y in the bind
+pose; X Bot sizes: upper arm 27.8 cm r≈7, forearm 28.3 r≈6, thigh 44.4 r≈10, shin 44.5 r≈8), balls at
+shoulder / elbow / knee, a waist band on Spine, a trouser seat on Hips, flared cones for skirts (gown from
+Hips, chima from Spine1), ink shells grown radially only. Face on the head bone for every style: eyes,
+`nose`, `mouth` (half torus, face front z ≈ 13.7 cm); realistic eyes are white + iris + brows.
+Regulars wear `NPC_OUTFITS` (Cafe.tsx). `__mvDebug.players()`, `__mvHumans` (test builds).
 
 **Museum (국립중앙박물관 가상 전시관)** — floor `M1` in `RAW_FLOORS` (building `MUSEUM_NAME`, no stairs:
 `pads()` returns null), reached from the park through `ZONE_DOORS` (a door in another zone, world

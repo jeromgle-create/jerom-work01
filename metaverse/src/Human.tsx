@@ -71,8 +71,11 @@ const SKIN = ["#f1c7a5", "#e8b893", "#f6d2b5", "#dcaa84"];
 const hash = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7) >>> 0;
 
 /** Clothes types (see shared/outfits.js) as numbers for the shader. */
-const TOP_ID: Record<string, number> = { tee: 0, hoodie: 1, uniform: 2, dress: 3, overalls: 4, raincoat: 5 };
-type Look = { skin: string; shirt: string; pants: string; shoes: string; hair: string; top: number };
+const TOP_ID: Record<string, number> = { tee: 0, hoodie: 1, uniform: 2, dress: 3, overalls: 4, raincoat: 5, suit: 6, gown: 7, hanbok: 8 };
+type Look = { skin: string; shirt: string; pants: string; shoes: string; hair: string; top: number; skirt: string };
+/** Hanbok skirt (chima) colours: one that sets off the jacket (picked per player). */
+const CHIMA = ["#b8233a", "#23336e", "#6b2f86", "#1f6b5a", "#c25a1c"];
+const SUIT = "#2a2d36";
 
 /**
  * Clothes painted on the mannequin by body region, from the bind-pose vertex position (the mesh's
@@ -96,6 +99,7 @@ function outfitMaterial(src: THREE.MeshStandardMaterial, geo: THREE.BufferGeomet
     cShirt: { value: new THREE.Color(c.shirt) },
     cPants: { value: new THREE.Color(c.pants) },
     cShoes: { value: new THREE.Color(c.shoes) },
+    cSkirt: { value: new THREE.Color(c.skirt) },
     top: { value: c.top },
     // pastel: mix towards white (cute) or a faded warm cel colour (retro)
     pastel: { value: style === "cute" ? 0.1 : style === "retro" ? 0.14 : 0 },
@@ -111,30 +115,35 @@ function outfitMaterial(src: THREE.MeshStandardMaterial, geo: THREE.BufferGeomet
     sh.fragmentShader = sh.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nvarying vec3 vBind;\nuniform vec3 bbMin, bbMax, cSkin, cShirt, cPants, cShoes, tint;\nuniform float shade, pastel;\nuniform int top;",
+        "#include <common>\nvarying vec3 vBind;\nuniform vec3 bbMin, bbMax, cSkin, cShirt, cPants, cShoes, cSkirt, tint;\nuniform float shade, pastel;\nuniform int top;",
       )
       .replace(
         "#include <color_fragment>",
         `#include <color_fragment>
         float hn = (vBind.y - bbMin.y) / (bbMax.y - bbMin.y);
         float xn = abs(vBind.x - (bbMin.x + bbMax.x) * 0.5) / ((bbMax.x - bbMin.x) * 0.5);
-        vec3 navy = vec3(0.13, 0.17, 0.32), denim = vec3(0.24, 0.38, 0.62), rain = vec3(0.98, 0.80, 0.18);
+        vec3 navy = vec3(0.13, 0.17, 0.32), denim = vec3(0.24, 0.38, 0.62), rain = vec3(0.98, 0.80, 0.18), suit = vec3(0.165, 0.176, 0.212);
         vec3 wear;
         if (hn > 0.835 || xn > 0.8) wear = cSkin;                 // head, hands
         else if (hn > 0.535) {                                     // body and arms
-          wear = top == 5 ? rain : top == 2 ? navy : cShirt;
+          wear = top == 5 ? rain : top == 2 ? navy : top == 6 ? suit : cShirt;
           bool arms = xn > 0.42;
           // short sleeves (tee, dress, overalls); hoodie, uniform, raincoat have long ones
           if ((top == 0 || top == 3 || top == 4) && arms && hn > 0.6) wear = cSkin;
-          if (top == 2 && !arms && xn < 0.12 && hn > 0.73) wear = vec3(0.96);            // white collar
+          if (top == 2 && !arms && xn < 0.1 && hn > 0.76) wear = vec3(0.96);            // white collar
           if (top == 2 && !arms && xn < 0.03 && hn > 0.6 && hn < 0.8) wear = cShirt;     // tie in your colour
           if (top == 4 && !arms && (hn < 0.64 || (abs(xn - 0.17) < 0.045 && hn < 0.8))) wear = denim; // bib and straps
           if (top == 1 && !arms && xn < 0.2 && hn > 0.57 && hn < 0.63) wear *= 0.8;   // hoodie pocket
+          if (top == 6 && !arms && xn < 0.075 - (0.8 - hn) * 0.35 && hn > 0.68) wear = vec3(0.96);   // shirt in the jacket's V
+          if (top == 6 && !arms && xn < 0.03 && hn > 0.62 && hn < 0.79) wear = cShirt;   // tie in your colour
+          if (top == 8 && !arms && hn < 0.71) wear = cSkirt;                             // chima tied high
+          if (top == 8 && !arms && xn < 0.16 && hn > 0.765 && hn < 0.8) wear = vec3(0.97); // white collar band
         } else if (hn > 0.045) {                                   // legs
-          wear = top == 4 ? denim : top == 2 ? vec3(0.42, 0.43, 0.47) : cPants;
+          wear = top == 4 ? denim : top == 2 ? vec3(0.42, 0.43, 0.47) : top == 6 ? suit : cPants;
+          if (top == 7 || top == 8) wear = cSkirt;                 // long skirts
           if (top == 3) wear = hn > 0.33 ? cShirt : cSkin;         // dress to the knees, bare legs
           if (top == 5 && hn > 0.3) wear = rain;                   // long raincoat
-        } else wear = top == 5 ? vec3(0.95, 0.75, 0.15) : cShoes;  // rain boots
+        } else wear = top == 5 ? vec3(0.95, 0.75, 0.15) : top == 6 ? vec3(0.07) : cShoes;  // rain boots, polished shoes
         wear = mix(wear, tint, pastel);
         diffuseColor.rgb = wear * shade;`,
       );
@@ -194,6 +203,119 @@ function makeHat(kind: string, color: string, style: AvatarStyle) {
   return g;
 }
 
+/** A cloth tube along a bone (bone units: cm; arms run along ±x, legs along -y in the bind pose). */
+function tube(len: number, r0: number, r1: number, mat: THREE.Material, axis: "x+" | "x-" | "y-", from = 0) {
+  // r0 at the joint end, r1 at the far end (a cylinder's top is +y: up for legs, rotated out for arms)
+  const m = new THREE.Mesh(axis === "y-" ? new THREE.CylinderGeometry(r0, r1, len, 14, 1, true) : new THREE.CylinderGeometry(r1, r0, len, 14, 1, true), mat);
+  m.castShadow = true;
+  const mid = from + len / 2;
+  if (axis === "y-") m.position.y = -mid;
+  else {
+    m.rotation.z = axis === "x+" ? -Math.PI / 2 : Math.PI / 2; // +y turned to +x / -x
+    m.position.x = axis === "x+" ? mid : -mid;
+  }
+  return m;
+}
+const ball = (r: number, mat: THREE.Material) => new THREE.Mesh(new THREE.SphereGeometry(r, 12, 8), mat);
+
+/**
+ * Clothes as a layer over the mannequin, so its joint rings never show: sleeves and trouser legs are
+ * tubes on the arm / leg bones (with a ball at the elbow and knee so bending leaves no gap), skirts are
+ * flared open cones, plus a hood, a jacket hem, a hanbok ribbon. Sizes measured on the X Bot (cm).
+ */
+function dressUp(scene: THREE.Object3D, top: string, look: Look, color: string, style: AvatarStyle) {
+  const bone = (n: string) => scene.getObjectByName("mixamorig" + n);
+  const mat = (c: string) => {
+    const m = partMaterial(c, style);
+    m.side = THREE.DoubleSide;
+    return m;
+  };
+  const ink = style === "real" ? null : style === "cute" ? "#5a3d2b" : style === "retro" ? "#2b1a10" : "#151515";
+  const add = (parent: THREE.Object3D | undefined, m: THREE.Mesh, outline = true) => {
+    if (!parent) return;
+    parent.add(m);
+    if (ink && outline) {
+      const o = inkShell(m, 1, ink);
+      // thicker around, not longer (the ends would draw dark rings at the joints again)
+      const g = style === "retro" ? 1.12 : 1.07;
+      o.scale.set(m.scale.x * g, m.scale.y * (m.geometry.type === "CylinderGeometry" ? 1 : g), m.scale.z * g);
+      parent.add(o);
+    }
+  };
+  const shirt = top === "raincoat" ? "#f2c21b" : top === "uniform" ? "#212b52" : top === "suit" ? SUIT : look.shirt;
+  const longSleeves = ["hoodie", "uniform", "raincoat", "suit", "gown", "hanbok"].includes(top);
+  const sleeve = mat(shirt);
+  for (const [side, axis] of [["Left", "x+"], ["Right", "x-"]] as const) {
+    add(bone(side + "Arm"), ball(8, sleeve), false); // shoulder joint
+    if (longSleeves) {
+      add(bone(side + "Arm"), tube(28.5, 7.6, 6.6, sleeve, axis, -1));
+      add(bone(side + "ForeArm"), ball(6.7, sleeve), false);
+      // hanbok: wide, gently curved sleeves; others a plain cuff at the wrist
+      add(bone(side + "ForeArm"), tube(27, top === "hanbok" ? 8.2 : 6.5, top === "hanbok" ? 9.4 : 5.6, sleeve, axis));
+      if (top === "hanbok" || top === "suit") add(bone(side + "ForeArm"), tube(2.4, 5.9, 5.9, mat(top === "hanbok" ? "#f4f1ea" : "#f2f2f2"), axis, 26.4), false);
+    } else add(bone(side + "Arm"), tube(13, 7.8, 7.2, sleeve, axis, -1));
+  }
+  // the waist joint ring, in what the body wears there (the long skirts cover it anyway)
+  if (top !== "gown" && top !== "hanbok") {
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(13.6, 13.8, 9, 18), mat(top === "overalls" ? "#3d6199" : shirt));
+    band.scale.z = 0.78;
+    add(bone("Spine"), band, false);
+  }
+  // trouser legs (none under skirts and the short dress)
+  const pants = top === "overalls" ? "#3d6199" : top === "uniform" ? "#6b6d77" : top === "suit" ? SUIT : top === "raincoat" ? look.pants : look.pants;
+  if (!["dress", "gown", "hanbok"].includes(top)) {
+    const pm = mat(pants);
+    // seat of the trousers over the hip joints
+    const seat = new THREE.Mesh(new THREE.CylinderGeometry(15.2, 16.6, 16, 18), pm);
+    seat.position.y = -3;
+    seat.scale.z = 0.8;
+    add(bone("Hips"), seat, false);
+    for (const side of ["Left", "Right"]) {
+      add(bone(side + "UpLeg"), tube(46, 11.2, 9.4, pm, "y-", -2));
+      add(bone(side + "Leg"), ball(9.4, pm), false);
+      add(bone(side + "Leg"), tube(40, 9.2, 7.4, pm, "y-"));
+    }
+  }
+  const skirt = (parent: string, len: number, r0: number, r1: number, c: string, y = 6) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, len, 24, 1, true), mat(c));
+    m.position.y = -len / 2 + y;
+    m.castShadow = true;
+    add(bone(parent), m);
+  };
+  if (top === "dress") skirt("Hips", 34, 15, 25, look.skirt);
+  if (top === "raincoat") skirt("Hips", 44, 15, 21, "#f2c21b");
+  if (top === "suit") skirt("Hips", 20, 15.5, 17.5, SUIT, 8); // jacket hem over the hips
+  if (top === "gown") {
+    skirt("Hips", 96, 15, 40, look.skirt, 6);
+    const belt = new THREE.Mesh(new THREE.TorusGeometry(15, 1.4, 6, 24), mat(look.shirt));
+    belt.rotation.x = Math.PI / 2;
+    belt.position.y = 6;
+    add(bone("Hips"), belt, false);
+  }
+  if (top === "hanbok") {
+    // chima tied above the chest, falling to the ankles; goreum (long ribbons) at the jacket front
+    skirt("Spine1", 118, 15.5, 42, look.skirt, 8);
+    const rib = mat(look.skirt);
+    for (const [x, len, rz] of [[1.5, 22, 0.08], [-1.5, 17, -0.1]] as const) {
+      const r = new THREE.Mesh(new THREE.BoxGeometry(2.6, len, 0.8), rib);
+      r.position.set(x, 4 - len / 2, 13.5);
+      r.rotation.z = rz;
+      add(bone("Spine2"), r, false);
+    }
+    const knot = ball(2.2, rib);
+    knot.position.set(0, 4, 13.6);
+    add(bone("Spine2"), knot, false);
+  }
+  const neck = bone("Neck");
+  if (neck && (top === "hoodie" || top === "raincoat")) {
+    const hood = new THREE.Mesh(new THREE.SphereGeometry(11, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.6), mat(top === "raincoat" ? "#f8cd2e" : color));
+    hood.position.set(0, 4, -8);
+    hood.rotation.x = -1.9;
+    hood.scale.set(1.1, 1, 0.7);
+    add(neck, hood, false);
+  }
+}
+
 function HumanModel({ color, riding, arm, hand, seed = "", outfit }: Props) {
   const model = useLoader(GLTFLoader, URL, withMeshopt) as GLTF;
   const style = useAvatarStyle();
@@ -208,7 +330,7 @@ function HumanModel({ color, riding, arm, hand, seed = "", outfit }: Props) {
     // cute: a smaller, chibi body (the head is made bigger below)
     const scale = (HEIGHT / Math.max(0.01, box.max.y - box.min.y)) * (style === "cute" ? 0.8 : style === "retro" ? 0.96 : 1);
     const h = hash(seed);
-    const look: Look = { skin: SKIN[h % SKIN.length], shirt: color, pants: PANTS[(h >>> 3) % PANTS.length], shoes: "#f2f2f0", hair: HAIR[(h >>> 6) % HAIR.length], top: TOP_ID[top] ?? 0 };
+    const look: Look = { skin: SKIN[h % SKIN.length], shirt: color, pants: PANTS[(h >>> 3) % PANTS.length], shoes: "#f2f2f0", hair: HAIR[(h >>> 6) % HAIR.length], top: TOP_ID[top] ?? 0, skirt: top === "hanbok" ? CHIMA[(h >>> 9) % CHIMA.length] : "#" + new THREE.Color(color).multiplyScalar(0.78).getHexString() };
     const inks: [THREE.Object3D, THREE.Object3D][] = [];
     scene.traverse((o) => {
       const m = o as THREE.SkinnedMesh;
@@ -228,24 +350,7 @@ function HumanModel({ color, riding, arm, hand, seed = "", outfit }: Props) {
       }
     });
     for (const [parent, ink] of inks) parent.add(ink);
-    // Skirt-like pieces on the hips (dress, raincoat) and a hood (hoodie, raincoat), in bone units (cm).
-    const hips = scene.getObjectByName("mixamorigHips");
-    if (hips && (top === "dress" || top === "raincoat")) {
-      const len = top === "dress" ? 34 : 44;
-      const skirt = new THREE.Mesh(new THREE.CylinderGeometry(15, top === "dress" ? 25 : 21, len, 20, 1, true), partMaterial(top === "dress" ? "#" + new THREE.Color(color).multiplyScalar(0.82).getHexString() : "#f2c21b", style));
-      (skirt.material as THREE.Material).side = THREE.DoubleSide;
-      skirt.position.y = -len / 2 + 6;
-      skirt.castShadow = true;
-      hips.add(skirt);
-    }
-    const neck = scene.getObjectByName("mixamorigNeck");
-    if (neck && (top === "hoodie" || top === "raincoat")) {
-      const hood = new THREE.Mesh(new THREE.SphereGeometry(11, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.6), partMaterial(top === "raincoat" ? "#f8cd2e" : color, style));
-      hood.position.set(0, 4, -8);
-      hood.rotation.x = -1.9;
-      hood.scale.set(1.1, 1, 0.7);
-      neck.add(hood);
-    }
+    dressUp(scene, top, look, color, style);
     // Hair and a face on the head bone (bone units are centimetres: the rig is scaled by 0.01).
     const head = scene.getObjectByName("mixamorigHead");
     if (head) {
@@ -328,7 +433,38 @@ function HumanModel({ color, riding, arm, hand, seed = "", outfit }: Props) {
           head.add(inkShell(hair, 1.04, "#5a3d2b"));
         } else if (style === "toon") head.add(inkShell(hair, 1.06));
       }
-      head.add(hair, fringe, ...eyes);
+      if (style === "real") {
+        // readable eyes: white, brown iris, dark pupil
+        const iris = new THREE.MeshStandardMaterial({ color: "#4a2f1d", roughness: 0.4 });
+        for (const e of eyes) {
+          e.material = new THREE.MeshStandardMaterial({ color: "#f7f4ef", roughness: 0.35 });
+          e.scale.set(1.3, 1.05, 0.5);
+          const i = new THREE.Mesh(new THREE.SphereGeometry(0.85, 10, 8), iris);
+          i.position.z = 1.3;
+          i.scale.set(1, 1.15, 0.45);
+          e.add(i);
+        }
+        const brow = new THREE.MeshStandardMaterial({ color: look.hair, roughness: 0.8 });
+        for (const x of [-1, 1]) {
+          const b = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.8, 0.8), brow);
+          b.position.set(x * 4.1, 13.9, 13.4);
+          b.rotation.z = x * -0.08;
+          head.add(b);
+        }
+      }
+      // nose and a smiling mouth (all styles; the face sits at z ≈ 13.7 cm in front of the head bone)
+      const skinDark = new THREE.Color(look.skin).multiplyScalar(style === "real" ? 0.85 : 0.72);
+      const nose = new THREE.Mesh(new THREE.SphereGeometry(style === "cute" ? 0.9 : 1.3, 10, 8), style === "real" ? new THREE.MeshStandardMaterial({ color: skinDark, roughness: 0.6 }) : new THREE.MeshBasicMaterial({ color: skinDark }));
+      nose.position.set(0, style === "cute" ? 7.4 : 7.6, 14.2);
+      nose.scale.set(0.9, 1.2, style === "retro" ? 1.1 : 0.8);
+      const mr = style === "cute" ? 1.8 : style === "retro" ? 2.9 : 2.3;
+      const lips = style === "real" ? new THREE.MeshStandardMaterial({ color: "#8a3b3b", roughness: 0.5 }) : new THREE.MeshBasicMaterial({ color: style === "cute" ? "#a8434a" : style === "retro" ? "#3a1a12" : "#5a1f1f" });
+      const mouth = new THREE.Mesh(new THREE.TorusGeometry(mr, style === "retro" ? 0.55 : 0.42, 6, 18, Math.PI), lips);
+      mouth.rotation.z = Math.PI; // the lower half of a ring: a smile
+      mouth.position.set(0, style === "cute" ? 4.6 : 4.2, 13.9);
+      mouth.name = "mouth";
+      nose.name = "nose";
+      head.add(hair, fringe, ...eyes, nose, mouth);
       if (hat !== "none") head.add(makeHat(hat, color, style));
     }
     if (import.meta.env.VITE_MV_DEBUG === "1") ((window as unknown as { __mvHumans?: object[] }).__mvHumans ??= []).push({ seed, top, scene }); // tests: inspect avatars

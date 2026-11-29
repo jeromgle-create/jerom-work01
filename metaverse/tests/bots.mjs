@@ -184,8 +184,10 @@ check((await cafeAsk(g2, "cafe:sit", { seat: 0 })).ok === false, "cafe: sitting 
   const ask = (outfit) => new Promise((r) => { const s = io(URL, { transports: ["websocket"] }); s.emit("join", { name: "O", outfit }, (a) => { const me = a.players.find((p) => p.id === a.selfId)?.outfit; s.close(); r(me); }); });
   const kept = await ask({ top: "overalls", hat: "straw" });
   const junk = await ask({ top: "<script>", hat: 42 });
-  const tops = ["tee", "hoodie", "uniform", "dress", "overalls", "raincoat"], hats = ["none", "straw", "beret", "cap", "beanie"];
+  const tops = ["tee", "hoodie", "uniform", "dress", "overalls", "raincoat", "suit", "gown", "hanbok"], hats = ["none", "straw", "beret", "cap", "beanie"];
   check(kept?.top === "overalls" && kept?.hat === "straw", "outfit: the picked clothes are kept", JSON.stringify(kept));
+  const formal = await Promise.all(["suit", "gown", "hanbok"].map((top) => ask({ top, hat: "none" })));
+  check(formal.every((o, i) => o?.top === ["suit", "gown", "hanbok"][i]), "outfit: suit, long dress and hanbok are accepted", JSON.stringify(formal));
   check(tops.includes(junk?.top) && hats.includes(junk?.hat), "outfit: unknown values become a valid random outfit", JSON.stringify(junk));
 }
 bots.forEach((b) => b.s.close());
