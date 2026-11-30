@@ -66,6 +66,14 @@ it proves every room is still reachable.
 (stairs and portals are generated). A new building also needs a campus door in `CAMPUS_DOORS` and a
 building mesh + collider in `School.tsx`. Mark ground floors `exit: true`.
 
+**Zoo animals** — `src/zoo/Animals.tsx` (`PenAnimals`, pens in Park.tsx `PENS`): rounded parts with canvas
+coats (giraffe patches, zebra stripes on sphere UVs), named parts the frame loop animates: `leg` groups
+hinged at the hip (diagonal pairs swing), `neck` dips to graze when the walk eases to a stop
+(progress d/dt = speed·(1+cos) gives walk → stop → walk), `waddle` (penguin), `hop` (rabbit),
+`foldLeg` (flamingo tucks a leg up when still). A CC0 Quaternius animal pack (Ultimate Animated Animals:
+deer, stag, horse, cow, alpaca, donkey, fox, ...; no giraffe / elephant / lion / penguin / flamingo) was
+planned for a farm area; its Google Drive files hit "Quota exceeded" — retry later or get the zip by hand.
+
 **Museum doors** — `ZONE_DOORS` can hold several doors into one floor: the first (park) owns the floor's
 wall exit; each extra one (`SCHOOL_MUSEUM_GATE` on the field, mat in campus coordinates) adds its enter
 portal plus a `back` mat inside (`backLabel` "▼ 운동장으로 (학교)", in the entrance hall; no emoji in canvas signs). Interior signs use the
