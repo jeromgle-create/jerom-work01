@@ -15,6 +15,7 @@ import { rides, serverNow } from "./net";
 import Cafe, { CAFE_COLLIDERS } from "./Cafe";
 import ParkDogs from "./ParkDogs";
 import { PenAnimals, type AnimalKind } from "./zoo/Animals";
+import { ModelPen, type ModelSpec } from "./zoo/ModelAnimals";
 import { MuseumGate } from "./museum/Gate";
 
 type Item = { p: V3; s: V3; c: string };
@@ -26,7 +27,8 @@ export const LAKE = { x: 8, z: 4, r: 16 };
 export const LOOP = { x: 8, z: 4, rx: 27, rz: 24 }; // train road around the lake
 const LIFT = { a: new THREE.Vector3(-14, 0, 37.5), b: new THREE.Vector3(64, 0, -46), y: 9 };
 
-type Pen = { name: string; rect: Rect; ground: string; animal: AnimalKind; count: number };
+/** A fenced pen: drawn animals (`animal`, `count`) or real animated models (`models`). */
+type Pen = { name: string; rect: Rect; ground: string; animal?: AnimalKind; count?: number; models?: ModelSpec[]; sign?: string };
 export const PENS: Pen[] = [
   { name: "기린", rect: [22, 34, -32, -18], ground: "#c9b27c", animal: "giraffe", count: 2 },
   { name: "코끼리", rect: [38, 52, -32, -18], ground: "#b59b74", animal: "elephant", count: 2 },
@@ -35,6 +37,15 @@ export const PENS: Pen[] = [
   { name: "펭귄", rect: [38, 48, -54, -40], ground: "#cfe8ef", animal: "penguin", count: 6 },
   { name: "홍학", rect: [50, 58, -54, -40], ground: "#9ad1d4", animal: "flamingo", count: 5 },
   { name: "어린이동물원", rect: [52, 66, -12, -2], ground: "#cfe1b9", animal: "rabbit", count: 6 },
+  // west of the zoo, north of the lake: real animated animals (Quaternius CC0 pack); heights in metres
+  {
+    name: "목장", sign: "목장 · 말 젖소 당나귀 알파카", rect: [-24, -4, -54, -37], ground: "#b7c98a",
+    models: [{ file: "horse", h: 1.7 }, { file: "horse_white", h: 1.7 }, { file: "cow", h: 1.5 }, { file: "donkey", h: 1.3 }, { file: "alpaca", h: 1.7 }, { file: "cow", h: 1.45 }],
+  },
+  {
+    name: "사슴 숲", sign: "사슴 숲 · 사슴 여우", rect: [0, 16, -54, -37], ground: "#93b073",
+    models: [{ file: "stag", h: 1.75 }, { file: "deer", h: 1.35 }, { file: "deer", h: 1.3 }, { file: "fox", h: 0.55 }],
+  },
 ];
 export const GREENHOUSE = { x: -48, z: -40, w: 20, d: 12 };
 export const FOUNTAIN = { x: -34, z: -4, r: 2.2 };
@@ -47,6 +58,7 @@ const TREES: [number, number][] = (() => {
   const blocked = (x: number, z: number) =>
     Math.hypot((x - LOOP.x) / (LOOP.rx + 3), (z - LOOP.z) / (LOOP.rz + 3)) < 1.15 ||
     (x > 18 && z < -1) || // zoo
+    (x > -27 && x < 19 && z < -33) || // farm and deer forest
     (x < -26 && z > -50 && z < 58) || // gardens, greenhouse, campsite
     (x > 26 && z > 22) || // lawn
     (Math.abs(x) < 18 && z > 40); // entrance
@@ -502,6 +514,7 @@ function Grounds({ dark }: { dark: boolean }) {
     // zoo walkways and pens
     out.push({ p: [45, 0.006, -35], s: [48, 0.01, 4], c: paved }, { p: [45, 0.006, -15.5], s: [48, 0.01, 3], c: paved });
     out.push({ p: [20, 0.006, -33], s: [3, 0.01, 44], c: paved });
+    out.push({ p: [-4, 0.006, -34.6], s: [46, 0.01, 2.6], c: paved }); // in front of the farm and deer forest
     for (const pen of PENS) {
       const [x0, x1, z0, z1] = pen.rect;
       out.push({ p: [(x0 + x1) / 2, 0.01, (z0 + z1) / 2], s: [x1 - x0, 0.01, z1 - z0], c: pen.ground });
@@ -647,7 +660,8 @@ function Signs() {
       {s([64, 5.6, -43.2], "스카이리프트 타기 → 호숫가 (2인승)", "#457b9d", "#ffffff", 5)}
       {s([LAKE.x, 1.2, LAKE.z + LAKE.r + 1.2], "대공원 호수 · 둘레길", "#e0fbfc", "#1d3557", 4)}
       {s([45, 2.2, -13.6], "동물원", "#ffb703", "#3d2c00", 3)}
-      {PENS.map((p) => s([(p.rect[0] + p.rect[1]) / 2, 1.8, p.rect[3] + 0.25], p.name, "#fff3b0", "#7a4b00", Math.max(1.6, p.name.length * 0.55)))}
+      {/* name plates on the front of the fences (above the fence they hid the animals when zoomed in) */}
+      {PENS.map((p) => s([(p.rect[0] + p.rect[1]) / 2, 0.72, p.rect[3] + 0.1], p.sign ?? p.name, "#fff3b0", "#7a4b00", Math.max(1.6, (p.sign ?? p.name).length * 0.55)))}
       {s([-48, 3.6, 13.5], "테마가든 · 장미원", "#ff8fab", "#ffffff", 4)}
       {s([-38, 1.4, -10], "모란·작약원", "#ffffff", "#9b2c5a", 2.6)}
       {s([GREENHOUSE.x, 1.6, GREENHOUSE.z + GREENHOUSE.d / 2 + 0.2], "식물원 · 전시온실", "#d8f3dc", "#1b4332", 4)}
@@ -718,9 +732,9 @@ export default function Park({ dark }: { dark: boolean }) {
       <Tents />
       <Trees spots={TREES} />
       <Mountains dark={dark} />
-      {PENS.map((p) => (
-        <PenAnimals key={p.name} pen={p} />
-      ))}
+      {PENS.map((p) =>
+        p.models ? <ModelPen key={p.name} rect={p.rect} models={p.models} /> : p.animal && <PenAnimals key={p.name} pen={{ ...p, animal: p.animal, count: p.count ?? 1 }} />,
+      )}
       <BoatDock />
       <MuseumGate {...MUSEUM_GATE} />
       <SkyLift />

@@ -16,7 +16,7 @@ const RULES = [
   [/^src\/Joystick\.tsx$/, ["joystick"]],
   [/^src\/pathfind\.ts$/, ["click"]],
   [/^src\/Park\.tsx$/, ["rides", "loops", "museum"]],
-  [/^src\/zoo\//, ["loops"]], // zoo animals: scenery only (the park must still load and run)
+  [/^src\/zoo\/|^public\/models\/animals\//, ["loops"]], // zoo animals: scenery only (the park must still load and run)
   [/^src\/(School|Interior|roomPlates)\.tsx?$/, ["stairs", "map", "museum"]],
   [/^src\/(World|net|quality)\.tsx?$/, ["sync", "click", "pan", "zoom", "viewpad", "joystick", "rides"]],
   [/^src\/App\.tsx$|^src\/styles\.css$/, ["sync", "map", "toon", "cafe", "museum"]],

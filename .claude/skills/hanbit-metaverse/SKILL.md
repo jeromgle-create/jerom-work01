@@ -70,9 +70,14 @@ building mesh + collider in `School.tsx`. Mark ground floors `exit: true`.
 coats (giraffe patches, zebra stripes on sphere UVs), named parts the frame loop animates: `leg` groups
 hinged at the hip (diagonal pairs swing), `neck` dips to graze when the walk eases to a stop
 (progress d/dt = speed·(1+cos) gives walk → stop → walk), `waddle` (penguin), `hop` (rabbit),
-`foldLeg` (flamingo tucks a leg up when still). A CC0 Quaternius animal pack (Ultimate Animated Animals:
-deer, stag, horse, cow, alpaca, donkey, fox, ...; no giraffe / elephant / lion / penguin / flamingo) was
-planned for a farm area; its Google Drive files hit "Quota exceeded" — retry later or get the zip by hand.
+`foldLeg` (flamingo tucks a leg up when still). Real animated animals: pens with `models`
+(Park.tsx `PENS`: 목장 = horse ×2, cow ×2, donkey, alpaca; 사슴 숲 = stag, deer ×2, fox) render
+`ModelPen` (`src/zoo/ModelAnimals.tsx`): SkeletonUtils clone, scaled to a height in metres, the same
+walk / stop path, Walk weight from speed, Eating (or Idle) when still. GLBs from Quaternius' CC0 "Ultimate
+Animated Animals" (`scripts/animals/build.mjs`, ~230 KB each; the pack has no giraffe / elephant / lion /
+penguin / flamingo). Its Google Drive answered "Quota exceeded" for hours; the user downloaded the glTFs
+and attached them in chat (they land in ~/.claude/uploads/<session>/). Pen name plates sit on the fence
+front (y 0.72): above the fence they hid the animals when zoomed in.
 
 **Museum doors** — `ZONE_DOORS` can hold several doors into one floor: the first (park) owns the floor's
 wall exit; each extra one (`SCHOOL_MUSEUM_GATE` on the field, mat in campus coordinates) adds its enter
