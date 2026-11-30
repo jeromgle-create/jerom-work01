@@ -12,7 +12,7 @@ import { cafe, labelEls, remoteTargets, sayBubble, selfPos, serverNow, socket } 
 import { placeLabel } from "./labels";
 import Human from "./Human";
 import { NPCS, npcAt, type NpcPhase } from "./cafeNpcs";
-import { hands, type ArmPose } from "./hands";
+import { follow, unfollow, type ArmPose } from "./hands";
 
 /** What the regulars wear (민지, 준호, 서연). */
 const NPC_OUTFITS = [
@@ -232,15 +232,16 @@ function Npc({ i }: { i: number }) {
     seated.current = p.seated;
     if (p.item !== drink.item || p.left !== drink.left) setDrink({ item: p.item, left: p.left });
     arm.current = p.cup === "hand" ? { hold: 1 } : p.cup === "table" && p.seated ? { table: 1, mouth: p.sip } : null;
-    const h = hands.get(`npc:${i}`);
+    const hand = `npc:${i}`;
     if (cup.current) {
       cup.current.visible = p.visible && p.cup === "hand";
-      if (h) inHand(cup.current, h, p.ry);
+      if (cup.current.visible) inHand(cup.current, hand);
+      else unfollow(hand, cup.current);
     }
     const tc = tableCup.current;
     if (tc) {
       tc.visible = p.cup === "table";
-      placeSip(tc, p.seat, p.sip, h);
+      placeSip(tc, p.seat, p.sip, hand);
     }
     // a bubble when a phase starts (each client fires it from the same schedule)
     const lp = lastPhase.current;
@@ -269,30 +270,52 @@ function Npc({ i }: { i: number }) {
 /** How far a cup's bottom sits below the grip point of the hand holding it. */
 const GRIP_DROP = 0.06;
 /** Put a cup in the hand that holds it (park-local), upright. */
-function inHand(o: THREE.Object3D, h: THREE.Vector3, ry: number) {
-  o.position.set(h.x - PARK.cx, h.y - GRIP_DROP, h.z - PARK.cz);
-  o.rotation.set(0, ry, 0);
+const GM = new THREE.Matrix4();
+const GL = new THREE.Matrix4();
+const GQ = new THREE.Quaternion();
+const GP = new THREE.Vector3();
+const GS = new THREE.Vector3();
+const TIP = new THREE.Euler();
+/** Put `o` (a child of the park group) at the grip frame, lowered by `drop`, tipped forward by `tip`. */
+function atGrip(o: THREE.Object3D, grip: THREE.Matrix4, tip = 0) {
+  GL.makeRotationFromEuler(TIP.set(tip, 0, 0)).setPosition(0, -GRIP_DROP, 0);
+  GM.multiplyMatrices(grip, GL);
+  const parent = o.parent;
+  if (!parent) return;
+  parent.updateWorldMatrix(true, false);
+  GM.premultiply(GL.copy(parent.matrixWorld).invert());
+  GM.decompose(GP, GQ, GS);
+  o.position.copy(GP);
+  o.quaternion.copy(GQ);
+}
+/** Carried in `hand`: placed by the avatar right after it poses the arm (no lag: see hands.ts). */
+function inHand(o: THREE.Object3D, hand: string) {
+  follow(hand, o, (grip) => atGrip(o, grip));
 }
 /**
  * A drink on the table in front of seat `seat`. During a sip (0..1..0) the hand picks it up, brings it
  * to the mouth (the arm does the moving: see guestArm / Human) and puts it back; `hand` is that hand.
  */
-function placeSip(o: THREE.Object3D, seat: number, sip: number, hand?: THREE.Vector3) {
+function placeSip(o: THREE.Object3D, seat: number, sip: number, hand?: string) {
   const spot = cafeTableSpot(seat);
   const s = CAFE_SEATS[seat];
-  if (hand && sip > 0) {
-    const k = Math.min(1, sip / 0.2); // first fifth of the lift: from the table into the hand
-    const hx = hand.x - PARK.cx, hy = hand.y - GRIP_DROP, hz = hand.z - PARK.cz;
-    o.position.set(spot.x + (hx - spot.x) * k, TABLE_TOP + (hy - TABLE_TOP) * k, spot.z + (hz - spot.z) * k);
-    // tip it towards the face at the top of the sip
-    const tip = Math.max(0, (sip - 0.5) * 2) * 0.9;
-    o.rotation.set(0, 0, 0);
-    o.rotateY(s.ry);
-    o.rotateX(tip);
+  if (!hand || sip <= 0) {
+    if (hand) unfollow(hand, o);
+    o.position.set(spot.x, TABLE_TOP, spot.z);
+    o.rotation.set(0, s.ry, 0);
     return;
   }
-  o.position.set(spot.x, TABLE_TOP, spot.z);
-  o.rotation.set(0, 0, 0);
+  // (while sipping only the hand places it: the avatar may run its frame before or after this one)
+  follow(hand, o, (grip) => {
+    // first fifth of the lift: from the table into the hand; then in the hand, tipped towards the face
+    const k = Math.min(1, sip / 0.2);
+    const tip = Math.max(0, (sip - 0.5) * 2) * 0.9;
+    atGrip(o, grip, tip);
+    if (k < 1) {
+      o.position.lerpVectors(GP.set(spot.x, TABLE_TOP, spot.z), o.position.clone(), k);
+      o.quaternion.slerpQuaternions(GQ.setFromEuler(TIP.set(0, s.ry, 0)), o.quaternion.clone(), k);
+    }
+  });
 }
 /** Test builds: `window.__mvSip = 0..1` freezes every guest's drink at that point of a sip (screenshots). */
 const sipForce = () => (import.meta.env.VITE_MV_DEBUG === "1" ? (window as unknown as { __mvSip?: number }).__mvSip : undefined);
@@ -326,20 +349,23 @@ function GuestDrinks() {
     for (const [id, gr] of groups.current) {
       const ord = cafe.get(id)?.order;
       if (!ord) continue;
-      const h = hands.get(id);
-      if (ord.stage === "held") {
-        // carried in the right hand (the arm is bent to hold it: see guestArm)
-        const t = id === socket.id ? selfPos : remoteTargets.get(id);
-        if (h && t) inHand(gr, h, t.ry);
-      } else if (ord.seat !== null) {
-        placeSip(gr, ord.seat, sipNow(ord.sipUntil, now), h);
-      }
+      if (ord.stage === "held") inHand(gr, id); // carried in the right hand (the arm is bent: see guestArm)
+      else if (ord.seat !== null) placeSip(gr, ord.seat, sipNow(ord.sipUntil, now), id);
+      else unfollow(id, gr);
     }
   });
   return (
     <>
       {rows.map((r) => (
-        <group key={r.id} ref={(el) => void (el ? groups.current.set(r.id, el) : groups.current.delete(r.id))}>
+        <group
+          key={r.id}
+          ref={(el) => {
+            const old = groups.current.get(r.id);
+            if (old && old !== el) unfollow(r.id, old);
+            if (el) groups.current.set(r.id, el);
+            else groups.current.delete(r.id);
+          }}
+        >
           <Drink item={r.item} left={r.left} />
         </group>
       ))}

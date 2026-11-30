@@ -4,6 +4,21 @@ import * as THREE from "three";
 
 export const hands = new Map<string, THREE.Vector3>();
 
+/**
+ * Things carried in a hand (cups, plates): Human calls each follower right after it poses the arm, in
+ * the same frame, with the grip frame (world matrix: origin in the palm, upright, turned with the body),
+ * so a carried thing never lags behind the hand. Cafe.tsx registers / removes followers as drinks change.
+ */
+export const handFollowers = new Map<string, Map<object, (grip: THREE.Matrix4) => void>>();
+export function follow(hand: string, key: object, fn: (grip: THREE.Matrix4) => void) {
+  let m = handFollowers.get(hand);
+  if (!m) handFollowers.set(hand, (m = new Map()));
+  m.set(key, fn);
+}
+export function unfollow(hand: string, key: object) {
+  handFollowers.get(hand)?.delete(key);
+}
+
 /** Right-arm pose weights (0..1): hold = carrying a cup, table = seated hand on the table, mouth = drinking. */
 export type ArmPose = { hold?: number; table?: number; mouth?: number };
 
@@ -26,5 +41,7 @@ export const ARM = {
   /** seated legs: thighs forward, shins straight down */
   sit: { up: [0.06, -0.05, 1], low: [0, -1, 0.05] },
   /** grip point between the wrist (0) and the knuckles (1) */
-  grip: 0.8,
+  grip: 0.55,
+  /** how far in front of the palm the held thing's centre is (metres: about a cup's radius) */
+  palm: 0.035,
 };

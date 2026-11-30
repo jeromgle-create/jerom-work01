@@ -10,7 +10,7 @@ import * as THREE from "three";
 import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
-import { ARM, hands, type ArmPose, type Aim } from "./hands";
+import { ARM, handFollowers, hands, type ArmPose, type Aim } from "./hands";
 import { inkOutline, rampFor, useAvatarStyle, type AvatarStyle } from "./toon";
 import { seededOutfit } from "../shared/outfits.js";
 import type { Outfit } from "./types";
@@ -19,7 +19,10 @@ const KIT_URL = { m: "/models/avatars/male.glb", f: "/models/avatars/female.glb"
 const HEIGHT = 1.75; // metres, same as the old capsule avatar
 const WALK_SPEED = 1.6; // m/s the walk clip looks right at
 const RUN_SPEED = 4.2; // m/s the run clip looks right at
-const SIT_DROP = 0.5; // metres the seated body is lowered
+// Seated, the hips go this far above the avatar's origin (the seat sets the origin: cafe stools put it
+// 0.06 m up, so the hips rest just above the 0.46 m stool top). The drop is worked out from each rig's
+// own hip height, so short and tall (and chibi) bodies all sit on the seat, not in it.
+const SEAT_HIP = 0.5;
 
 const withMeshopt = (l: GLTFLoader) => {
   l.setMeshoptDecoder(MeshoptDecoder);
@@ -140,8 +143,18 @@ type Rig = {
   leg: { R: Limb; L: Limb };
   wristR?: THREE.Bone;
   fingerR?: THREE.Bone;
+  indexR?: THREE.Bone;
+  pinkyR?: THREE.Bone;
+  /** right-hand finger chains (base → tip), thumb last */
+  fingersR: THREE.Bone[][];
+  /** the fingers' rest rotations: the clips don't move them, so a curl must start from here each frame */
+  fingerRest: Map<THREE.Bone, THREE.Quaternion>;
 };
-type Limb = { up?: THREE.Bone; low?: THREE.Bone; end?: THREE.Bone; side: number };
+/**
+ * `tip`: where the end joint sits in the lower bone's own frame (bind pose). These rigs keep the feet
+ * (and their IK targets) under the root, not under the shins, so a posed shin must carry the foot itself.
+ */
+type Limb = { up?: THREE.Bone; low?: THREE.Bone; end?: THREE.Bone; side: number; tip?: THREE.Vector3 };
 
 const V1 = new THREE.Vector3();
 const V2 = new THREE.Vector3();
@@ -149,15 +162,24 @@ const Q1 = new THREE.Quaternion();
 const Q2 = new THREE.Quaternion();
 const Q3 = new THREE.Quaternion();
 const BODYQ = new THREE.Quaternion();
+const V3A = new THREE.Vector3();
+const V3B = new THREE.Vector3();
+const V3C = new THREE.Vector3();
+const GRIP = new THREE.Matrix4();
+const ONE = new THREE.Vector3(1, 1, 1);
 /**
  * Turn `bone` (blend weight w) so the line to `child` points along `dir` (the body's frame: x = the
  * limb's outward side, y up, z forward), on top of what the clip set this frame.
  */
-function aim(bone: THREE.Bone | undefined, child: THREE.Bone | undefined, dir: number[], side: number, w: number) {
-  if (!bone || !child || w <= 0) return;
+function aim(bone: THREE.Bone | undefined, child: THREE.Bone | undefined, dir: number[], side: number, w: number, tip?: THREE.Vector3) {
+  if (!bone || (!child && !tip) || w <= 0) return;
   bone.updateWorldMatrix(true, false);
-  child.updateWorldMatrix(false, false);
-  const from = V1.setFromMatrixPosition(child.matrixWorld).sub(V2.setFromMatrixPosition(bone.matrixWorld)).normalize();
+  if (tip) V1.copy(tip).applyMatrix4(bone.matrixWorld);
+  else {
+    child!.updateWorldMatrix(false, false);
+    V1.setFromMatrixPosition(child!.matrixWorld);
+  }
+  const from = V1.sub(V2.setFromMatrixPosition(bone.matrixWorld)).normalize();
   const to = V2.set(dir[0] * side, dir[1], dir[2]).normalize().applyQuaternion(BODYQ);
   Q1.setFromUnitVectors(from, to); // world-space swing
   bone.getWorldQuaternion(Q2);
@@ -167,9 +189,42 @@ function aim(bone: THREE.Bone | undefined, child: THREE.Bone | undefined, dir: n
   bone.quaternion.slerp(Q3, w);
   bone.updateWorldMatrix(false, true);
 }
+const QC = new THREE.Quaternion();
+/** Curl the right-hand fingers round a held cup (each joint a little, the thumb less), towards the palm. */
+function curl(rig: Rig, w: number, root: THREE.Object3D | null) {
+  rig.wristR!.updateWorldMatrix(true, true);
+  const wrist = V1.setFromMatrixPosition(rig.wristR!.matrixWorld);
+  const across = V3A.setFromMatrixPosition(rig.indexR!.matrixWorld).sub(V3B.setFromMatrixPosition(rig.pinkyR!.matrixWorld)).normalize();
+  const along = V3B.setFromMatrixPosition(rig.fingerR!.matrixWorld).sub(wrist).normalize();
+  const palm = V3C.crossVectors(across, along).normalize();
+  if (root) {
+    root.getWorldPosition(V2);
+    if (palm.dot(V2.sub(wrist).setY(0)) < 0) palm.negate(); // the palm faces the body when holding
+  }
+  // rotating `along` about `axis` by +θ must move it towards the palm
+  const axis = V2.crossVectors(along, palm).normalize();
+  rig.fingersR.forEach((chain, f) => {
+    const thumb = f === 4;
+    for (const b of chain) {
+      QC.setFromAxisAngle(axis, (thumb ? 0.2 : 0.5) * w); // per joint: three joints add up to ~85°
+      b.getWorldQuaternion(Q2);
+      Q3.copy(QC).multiply(Q2);
+      b.parent!.getWorldQuaternion(Q2).invert();
+      b.quaternion.copy(Q3.premultiply(Q2));
+      b.updateWorldMatrix(false, true);
+    }
+  });
+}
 function pose(limb: Limb, a: Aim, w: number) {
   aim(limb.up, limb.low, a.up, limb.side, w);
-  aim(limb.low, limb.end, a.low, limb.side, w);
+  aim(limb.low, limb.end, a.low, limb.side, w, limb.tip);
+  // a foot that isn't the shin's child: put it at the shin's end
+  if (limb.tip && limb.low && limb.end && limb.end.parent !== limb.low) {
+    V1.copy(limb.tip).applyMatrix4(limb.low.matrixWorld);
+    limb.end.parent!.updateWorldMatrix(true, false);
+    limb.end.position.copy(limb.end.parent!.worldToLocal(V1));
+    limb.end.updateWorldMatrix(false, true);
+  }
 }
 
 function HumanModel({ color, riding, arm, hand, seed = "", outfit }: Props) {
@@ -181,7 +236,7 @@ function HumanModel({ color, riding, arm, hand, seed = "", outfit }: Props) {
   const style = useAvatarStyle();
   const rootRef = useRef<THREE.Group>(null);
 
-  const { scene, scale, rig, eyes } = useMemo(() => {
+  const { scene, scale, rig, eyes, hipY } = useMemo(() => {
     const scene = cloneSkinned(kit.scene) as THREE.Group;
     const want = new Set([`${o.head}_head`, `${o.top}_top`, `${o.legs}_legs`, `${o.feet}_feet`]);
     // a node per part (a part with several materials is a group of meshes under it)
@@ -232,7 +287,11 @@ function HumanModel({ color, riding, arm, hand, seed = "", outfit }: Props) {
     const limb = (up: string, low: string, end: string): Limb => {
       const u = bone(up);
       const side = u ? Math.sign(u.getWorldPosition(V1).x - scene.getWorldPosition(V2).x) || 1 : 1;
-      return { up: u, low: bone(low), end: bone(end), side };
+      const lo = bone(low);
+      const en = bone(end);
+      // the end joint in the lower bone's frame, from the bind pose (only needed when it's not a child)
+      const tip = lo && en && en.parent !== lo ? lo.worldToLocal(en.getWorldPosition(new THREE.Vector3())) : undefined;
+      return { up: u, low: lo, end: en, side, tip };
     };
     const rig: Rig = {
       head: bone("Head"),
@@ -240,6 +299,10 @@ function HumanModel({ color, riding, arm, hand, seed = "", outfit }: Props) {
       leg: { R: limb("UpperLegR", "LowerLegR", "FootR"), L: limb("UpperLegL", "LowerLegL", "FootL") },
       wristR: bone("WristR"),
       fingerR: bone("Middle1R"),
+      indexR: bone("Index1R"),
+      pinkyR: bone("Pinky1R"),
+      fingersR: ["Index", "Middle", "Ring", "Pinky", "Thumb"].map((f) => [1, 2, 3].map((k) => bone(`${f}${k}R`)).filter((b): b is THREE.Bone => !!b)),
+      fingerRest: new Map(),
     };
 
     // Face: eye and mouth decals on the head bone, where the model's own eyes are (found from the
@@ -307,8 +370,11 @@ function HumanModel({ color, riding, arm, hand, seed = "", outfit }: Props) {
       }
     }
     const scale = (HEIGHT / bodyH) * (style === "cute" ? 0.8 : style === "retro" ? 0.96 : 1);
+    // standing hip height (metres, after scaling) for the seated drop
+    const hipsBone = bone("Hips");
+    const hipY = hipsBone ? (hipsBone.getWorldPosition(new THREE.Vector3()).y - box.min.y) * scale : 0.95;
     if (import.meta.env.VITE_MV_DEBUG === "1") ((window as unknown as { __mvHumans?: object[] }).__mvHumans ??= []).push({ seed, outfit: o, scene, head: rig.head }); // tests: inspect avatars
-    return { scene, scale, rig, eyes };
+    return { scene, scale, rig, eyes, hipY };
   }, [kit, color, seed, style, o]);
 
   const mixer = useMemo(() => new THREE.AnimationMixer(scene), [scene]);
@@ -365,7 +431,7 @@ function HumanModel({ color, riding, arm, hand, seed = "", outfit }: Props) {
     const A = dbg?.__mvArm ?? ARM;
     // Seated: thighs forward, shins down, the body lowered so the hips rest on the seat.
     if (seated) for (const l of [rig.leg.L, rig.leg.R]) pose(l, A.sit, 1);
-    if (body.current) body.current.position.y = seated ? -SIT_DROP : 0;
+    if (body.current) body.current.position.y = seated ? -(hipY - SEAT_HIP) : 0;
     // Right arm: the cup pose if there is one, else (seated) the forearm rests on the thigh.
     const p = (hand && dbg?.__mvArmForce) || arm?.();
     if (p) {
@@ -373,16 +439,39 @@ function HumanModel({ color, riding, arm, hand, seed = "", outfit }: Props) {
     } else if (seated) pose(rig.arm.R, A.lap, 1);
     // Left arm: seated, on the table when the right hand is at one, else on the thigh.
     if (seated) pose(rig.arm.L, (p?.table ?? 0) > 0 ? A.table : A.lap, 1);
+    // holding something: curl the fingers round it (about the axis across the hand, towards the palm)
+    const grip = Math.max(p?.hold ?? 0, p?.mouth ?? 0);
+    for (const chain of rig.fingersR)
+      for (const b of chain) {
+        const r = rig.fingerRest.get(b);
+        if (r) b.quaternion.copy(r);
+        else rig.fingerRest.set(b, b.quaternion.clone());
+      }
+    if (grip > 0 && rig.indexR && rig.pinkyR && rig.wristR && rig.fingerR) curl(rig, grip, rootRef.current);
     if (hand && rig.wristR) {
-      rig.wristR.updateWorldMatrix(true, false);
+      if (body.current) body.current.updateWorldMatrix(true, true); // the seated drop moved everything
       const w = V1.setFromMatrixPosition(rig.wristR.matrixWorld);
       const out = hands.get(hand) ?? new THREE.Vector3();
       if (rig.fingerR) {
-        rig.fingerR.updateWorldMatrix(true, false);
         V2.setFromMatrixPosition(rig.fingerR.matrixWorld);
         out.copy(w).lerp(V2, A.grip); // the palm, between the wrist and the knuckles
+        // in front of the palm: across the hand (index → pinky) × along it, turned to face the body's middle
+        if (rig.indexR && rig.pinkyR) {
+          const across = V3A.setFromMatrixPosition(rig.indexR.matrixWorld).sub(V3B.setFromMatrixPosition(rig.pinkyR.matrixWorld));
+          const along = V3B.copy(V2).sub(w);
+          const n = V3C.crossVectors(across, along).normalize();
+          rootRef.current?.getWorldPosition(V3A);
+          if (n.dot(V3A.sub(out).setY(0)) < 0) n.negate();
+          out.addScaledVector(n, A.palm);
+        }
       } else out.copy(w);
       hands.set(hand, out);
+      // the grip frame: upright, turned like the body
+      const fol = handFollowers.get(hand);
+      if (fol?.size) {
+        GRIP.compose(out, BODYQ, ONE);
+        for (const fn of fol.values()) fn(GRIP);
+      }
     }
   });
   useEffect(() => () => void (hand && hands.delete(hand)), [hand]);
