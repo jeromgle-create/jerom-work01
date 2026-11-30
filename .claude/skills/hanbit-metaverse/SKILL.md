@@ -71,7 +71,8 @@ coats (giraffe patches, zebra stripes on sphere UVs), named parts the frame loop
 hinged at the hip (diagonal pairs swing), `neck` dips to graze when the walk eases to a stop
 (progress d/dt = speed·(1+cos) gives walk → stop → walk), `waddle` (penguin), `hop` (rabbit),
 `foldLeg` (flamingo tucks a leg up when still). Real animated animals: pens with `models`
-(Park.tsx `PENS`: 목장 = horse ×2, cow ×2, donkey, alpaca; 사슴 숲 = stag, deer ×2, fox) render
+(Park.tsx `PENS`: 목장 = horse ×2, cow ×2, donkey, alpaca; 사슴 숲 = stag, deer ×2, fox; 반려견 놀이터 = husky ×2, shiba ×2 with `speed` 0.12; 늑대 숲 = wolf ×3, the row
+nearer the lake, just north of the loop train road) render
 `ModelPen` (`src/zoo/ModelAnimals.tsx`): SkeletonUtils clone, scaled to a height in metres, the same
 walk / stop path, Walk weight from speed, Eating (or Idle) when still. GLBs from Quaternius' CC0 "Ultimate
 Animated Animals" (`scripts/animals/build.mjs`, ~230 KB each; the pack has no giraffe / elephant / lion /
@@ -217,7 +218,7 @@ Testing gotchas learned the hard way:
   balanced by the `COST` table in run-all.sh, each against its own server (4100, 4103, 4104; 4102 is
   speed.mjs), sim/speed/bots side by side, build skipped when `dist/.test-build` matches the input hash,
   and `settle(page, x, z)` replaces fixed pauses after teleports. Parallel groups make pages slower:
-  thresholds on moving riders / WebRTC setup allow for it. Each section prints `⏱ name s`; update COST
+  thresholds on moving riders / WebRTC setup allow for it; groups start 15 s apart and `join` waits up to 120 s for the first world build; compare things two pages see by reading both at once (Promise.all), a few times. Each section prints `⏱ name s`; update COST
   when sections change a lot. Use `MV_JOBS=1 MV_LOWGFX=0` to reproduce the old serial, full-graphics run.
 - Never run `npm run build` while `run-all.sh` is running: the test server serves `dist/`, a plain
   build drops the teleport hook mid-run and the results are invalid. Rebuild with

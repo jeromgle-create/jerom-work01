@@ -79,7 +79,8 @@ if [ -n "$SECTIONS" ]; then
   for ((g = 0; g < JOBS; g++)); do
     [ -z "${GROUP[$g]}" ] && continue
     echo "   group $((g + 1)) (:$(port_of $g)):${GROUP[$g]}"
-    ( MV_URL=http://localhost:$(port_of $g) node tests/e2e.mjs ${GROUP[$g]} >"$LOG/e2e-$g" 2>&1; echo $? >"$LOG/e2e-$g.rc" ) &
+    # groups start 15 s apart: three browsers building the world at once starve each other
+    ( sleep $((g * 15)); MV_URL=http://localhost:$(port_of $g) node tests/e2e.mjs ${GROUP[$g]} >"$LOG/e2e-$g" 2>&1; echo $? >"$LOG/e2e-$g.rc" ) &
     E+=($!)
   done
   wait "${E[@]}"
