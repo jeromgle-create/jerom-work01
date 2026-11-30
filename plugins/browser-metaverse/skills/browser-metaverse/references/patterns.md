@@ -368,3 +368,16 @@ re-exporting when it changes. Keep emoji out of canvas-texture sign text.
   user to download it in a browser and attach the files in chat.
 - Put pen name plates on the fence front, not above it, or they hide the animals when zoomed in.
 
+### Sitting on the seat, and cups that stay in the hand
+- Work out the seated drop from each rig's own hip height (hips end just above the seat top); a fixed
+  drop tuned on one model sinks shorter models into the chair.
+- Check the hierarchy: many game rigs keep the feet (and IK targets) under the root, not under the shins.
+  Aim the shin at a bind-pose tip point in its own frame and move the foot bone to the shin's end when
+  posing, or seated feet stay inside the floor.
+- Bones without clip tracks (fingers) keep whatever you set: save their rest rotations and restore them
+  every frame before adding a pose, or the pose adds up and spins.
+- A carried cup placed from "last frame's hand position" lags and drifts. Let the avatar call registered
+  followers right after posing the arm, with a grip frame (palm centre a cup-radius in front of the palm,
+  upright, turned with the body), and place the cup from that. Curl the fingers round it while holding.
+- Verify with numbers as well as pictures (hip, knee, foot heights vs the seat and floor).
+

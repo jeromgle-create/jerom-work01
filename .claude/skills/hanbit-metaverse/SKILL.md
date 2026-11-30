@@ -108,7 +108,17 @@ head mesh's "Eye" (men) / "Brown" (women, lower 60 % = eyes, not brows) vertices
 Bone names are sanitised by three (`UpperArm.R` → `UpperArmR`). Poses the clips lack (sitting legs, cup
 hold / table / mouth, lap) are `Aim`s in `hands.ts`: directions for the upper and lower limb bone in the
 body frame (x = the limb's outward side, y up, z forward), applied by `aim()` after `mixer.update` — rig
-independent, tune them with `window.__mvArm` / `__mvArmForce` in test builds. Grip = wrist→Middle1 at 0.8.
+independent, tune them with `window.__mvArm` / `__mvArmForce` in test builds. Seated body drop =
+hip height (measured from the rig after scaling) − `SEAT_HIP` 0.5, so the hips rest just above the 0.46 m
+stool top (a fixed 0.5 m drop sank the shorter new rigs ~10 cm into the stool). These rigs keep Foot / PT
+bones under Root (IK style), not under the shins: legs aim at a bind-pose `tip` in the shin's frame and
+`pose()` moves the foot to the shin's end, or seated feet stay in the floor. Grip = wrist→Middle1 at 0.55
+pushed `ARM.palm` (3.5 cm) in front of the palm (normal from index×along, facing the body). Carried
+things follow the hand with zero lag: `follow(hand, obj, fn)` in hands.ts; Human calls the followers right
+after posing with the grip matrix (upright, body yaw); Cafe's `inHand` / `placeSip` use it (`atGrip`).
+While holding, fingers curl round the cup (`curl()`, ~0.5 rad per joint about the across-hand axis);
+finger bones have no clip tracks, so they are reset to their saved rest rotation every frame first
+(otherwise the curl adds up and the fingers spin).
 Styles: `src/toon.ts` `AvatarStyle` "real" | "toon" | "cute" | "retro" (per viewer, `mv-style`, `.toon-btn`):
 toon = 3-band `MeshToonMaterial` + black `inkOutline()`; cute = body ×0.8, `Head` bone ×1.6 each frame,
 4 soft bands, pastel, thin brown ink; retro = 2 bands, warm tint, bold brown ink, head ×1.15.
