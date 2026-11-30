@@ -54,3 +54,18 @@ rendering runs at a few fps: give generous timeouts and use debug teleports to r
 - Buttons pressed right after joining can time out in `page.click` while the page builds every avatar:
   press them with `element.click()` in `page.evaluate` and wait for the resulting state instead.
 
+## Making the browser tests fast (measured: 23 min → 12.5 min, same 70 checks)
+Software WebGL is the slow part, so draw less and run more at once:
+- A test-build-only `?lowgfx=1` switch: no shadows, pixel ratio 1, no antialiasing. Guard it so the live
+  build compiles it away, and keep full graphics for screenshots people look at.
+- Split the browser sections into groups (about one per 1–2 CPU cores) balanced by measured times, each
+  against its own server so test players never meet; run the light headless suites side by side first.
+  In the runner, `wait` only for the test processes, not the background servers.
+- A "changed" mode that maps the git diff to the sections it can affect, for quick checks while working;
+  run everything once before deploying.
+- Skip the build when a hash of its inputs and flags matches the last test build.
+- Replace fixed pauses after teleports with "wait until the page stands there, then a few frames".
+- Parallel groups make every page slower: loosen only timing-sensitive tolerances (moving riders, WebRTC
+  setup) and wait for both pages to be in place before measuring distance-based effects.
+- Print each section's time so the balance table can be updated.
+
