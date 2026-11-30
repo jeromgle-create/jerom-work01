@@ -354,3 +354,17 @@ Share the gate model between zones as one component with its colliders. Keep the
 one constant that every sign and label reads; only signs baked into images (made in a design tool) need
 re-exporting when it changes. Keep emoji out of canvas-texture sign text.
 
+### Livelier animals: drawn ones and real animated models
+- Drawn animals: rounded parts (ellipsoids, tapered cylinders), coats painted on canvas textures (giraffe
+  patches, zebra stripes on sphere UVs), eyes, tails, ears. Name parts the frame loop moves: legs hinged at
+  the hip (diagonal pairs swing), a neck that dips to graze, a waddle, a hop, a folding leg.
+- Walk → stop → walk without state machines: progress p(t) = speed·(t + sin(ωt+φ)/ω), so dp/dt =
+  speed·(1+cos) goes to zero now and then; use (1+cos)/2 as "how much it is walking" for leg swing and
+  clip weights.
+- Real models: Quaternius' CC0 "Ultimate Animated Animals" (deer, stag, horse, cow, alpaca, donkey, fox,
+  wolf, dogs; no giraffe / elephant / lion / penguin / flamingo). Keep only Idle / Walk / Eating clips and
+  meshopt them (~230 KB each); clone with SkeletonUtils, scale to a real height, blend Walk by speed and
+  Eating when still. If a Google Drive pack says "Quota exceeded", it stays that way for hours: ask the
+  user to download it in a browser and attach the files in chat.
+- Put pen name plates on the fence front, not above it, or they hide the animals when zoomed in.
+
