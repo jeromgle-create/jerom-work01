@@ -57,7 +57,7 @@ export async function join(browser, name, { device, viewport = { width: 1100, he
   await page.goto(PAGE, { timeout: 90000 });
   await page.fill("#nick", name);
   await page.click("button.primary");
-  await page.waitForSelector(".minimap", { timeout: 60000 });
+  await page.waitForSelector(".minimap", { timeout: 120000 }); // (parallel test groups make the first world build slow)
   // the first frames compile every material (slow under software rendering): let them finish first
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   if (!device && (await page.$(".chat.open"))) await page.click(".chat-toggle", { timeout: 90000 }); // keep the scene clear

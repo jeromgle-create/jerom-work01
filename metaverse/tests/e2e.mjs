@@ -312,9 +312,14 @@ if (on("cafe")) {
   check(Math.hypot(up.x - (P + st.x), up.z - st.z) < 0.1, "cafe: standing up steps off beside the stool");
   check((await a.evaluate(() => window.__mvDebug.corrections())) === 0, "cafe: sitting / standing never triggers a server snap-back");
   // regular customers: same routine on both pages
-  const na = await a.evaluate(() => window.__mvDebug.npc(0));
-  const nb = await b.evaluate(() => window.__mvDebug.npc(0));
-  check(na.phase === nb.phase && Math.hypot(na.x - nb.x, na.z - nb.z) < 1.5, "cafe customers: both players see 민지 at the same place", `${na.phase}`);
+  // (read both pages at once, a few times: a walking customer moves while a busy page answers)
+  let na, nb, same = false;
+  for (let k = 0; k < 6 && !same; k++) {
+    [na, nb] = await Promise.all([a.evaluate(() => window.__mvDebug.npc(0)), b.evaluate(() => window.__mvDebug.npc(0))]);
+    same = na.phase === nb.phase && Math.hypot(na.x - nb.x, na.z - nb.z) < 1.5;
+    if (!same) await a.waitForTimeout(500);
+  }
+  check(same, "cafe customers: both players see 민지 at the same place", `${na.phase}/${nb.phase}`);
   if (shots) {
     // a wider look: the cafe with the barista, and the lake trail
     await teleport(b, P + 52, 50);

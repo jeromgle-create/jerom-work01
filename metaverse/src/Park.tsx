@@ -28,7 +28,7 @@ export const LOOP = { x: 8, z: 4, rx: 27, rz: 24 }; // train road around the lak
 const LIFT = { a: new THREE.Vector3(-14, 0, 37.5), b: new THREE.Vector3(64, 0, -46), y: 9 };
 
 /** A fenced pen: drawn animals (`animal`, `count`) or real animated models (`models`). */
-type Pen = { name: string; rect: Rect; ground: string; animal?: AnimalKind; count?: number; models?: ModelSpec[]; sign?: string };
+type Pen = { name: string; rect: Rect; ground: string; animal?: AnimalKind; count?: number; models?: ModelSpec[]; sign?: string; speed?: number };
 export const PENS: Pen[] = [
   { name: "기린", rect: [22, 34, -32, -18], ground: "#c9b27c", animal: "giraffe", count: 2 },
   { name: "코끼리", rect: [38, 52, -32, -18], ground: "#b59b74", animal: "elephant", count: 2 },
@@ -46,6 +46,15 @@ export const PENS: Pen[] = [
     name: "사슴 숲", sign: "사슴 숲 · 사슴 여우", rect: [0, 16, -54, -37], ground: "#93b073",
     models: [{ file: "stag", h: 1.75 }, { file: "deer", h: 1.35 }, { file: "deer", h: 1.3 }, { file: "fox", h: 0.55 }],
   },
+  // a row nearer the lake (the loop train road passes just south of them)
+  {
+    name: "반려견 놀이터", sign: "반려견 놀이터 · 허스키 시바견", rect: [-22, -6, -31.5, -24], ground: "#a9c98f", speed: 0.12,
+    models: [{ file: "husky", h: 0.75 }, { file: "husky", h: 0.7 }, { file: "shibainu", h: 0.55 }, { file: "shibainu", h: 0.52 }],
+  },
+  {
+    name: "늑대 숲", sign: "늑대 숲 · 늑대", rect: [2, 16, -31.5, -24], ground: "#7f9a68",
+    models: [{ file: "wolf", h: 0.95 }, { file: "wolf", h: 0.9 }, { file: "wolf", h: 0.85 }],
+  },
 ];
 export const GREENHOUSE = { x: -48, z: -40, w: 20, d: 12 };
 export const FOUNTAIN = { x: -34, z: -4, r: 2.2 };
@@ -58,7 +67,7 @@ const TREES: [number, number][] = (() => {
   const blocked = (x: number, z: number) =>
     Math.hypot((x - LOOP.x) / (LOOP.rx + 3), (z - LOOP.z) / (LOOP.rz + 3)) < 1.15 ||
     (x > 18 && z < -1) || // zoo
-    (x > -27 && x < 19 && z < -33) || // farm and deer forest
+    (x > -27 && x < 19 && z < -21.5) || // farm, deer forest, dog park, wolf wood
     (x < -26 && z > -50 && z < 58) || // gardens, greenhouse, campsite
     (x > 26 && z > 22) || // lawn
     (Math.abs(x) < 18 && z > 40); // entrance
@@ -733,7 +742,7 @@ export default function Park({ dark }: { dark: boolean }) {
       <Trees spots={TREES} />
       <Mountains dark={dark} />
       {PENS.map((p) =>
-        p.models ? <ModelPen key={p.name} rect={p.rect} models={p.models} /> : p.animal && <PenAnimals key={p.name} pen={{ ...p, animal: p.animal, count: p.count ?? 1 }} />,
+        p.models ? <ModelPen key={p.name} rect={p.rect} models={p.models} speed={p.speed} /> : p.animal && <PenAnimals key={p.name} pen={{ ...p, animal: p.animal, count: p.count ?? 1 }} />,
       )}
       <BoatDock />
       <MuseumGate {...MUSEUM_GATE} />

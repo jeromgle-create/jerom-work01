@@ -8,7 +8,7 @@ import { MeshoptDecoder, MeshoptEncoder } from "meshoptimizer";
 import path from "node:path";
 
 const [src, out] = process.argv.slice(2);
-const ANIMALS = ["Deer", "Stag", "Alpaca", "Horse", "Horse_White", "Cow", "Donkey", "Fox"];
+const ANIMALS = ["Deer", "Stag", "Alpaca", "Horse", "Horse_White", "Cow", "Donkey", "Fox", "Wolf", "Husky", "ShibaInu"];
 const CLIPS = ["Idle", "Walk", "Eating", "Idle_Headlow", "Idle_2_HeadLow"];
 await MeshoptEncoder.ready;
 await MeshoptDecoder.ready;
