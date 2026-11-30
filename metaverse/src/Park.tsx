@@ -14,6 +14,7 @@ import type { RideState } from "./net";
 import { rides, serverNow } from "./net";
 import Cafe, { CAFE_COLLIDERS } from "./Cafe";
 import ParkDogs from "./ParkDogs";
+import { PenAnimals, type AnimalKind } from "./zoo/Animals";
 import { MuseumGate } from "./museum/Gate";
 
 type Item = { p: V3; s: V3; c: string };
@@ -25,7 +26,7 @@ export const LAKE = { x: 8, z: 4, r: 16 };
 export const LOOP = { x: 8, z: 4, rx: 27, rz: 24 }; // train road around the lake
 const LIFT = { a: new THREE.Vector3(-14, 0, 37.5), b: new THREE.Vector3(64, 0, -46), y: 9 };
 
-type Pen = { name: string; rect: Rect; ground: string; animal: "giraffe" | "elephant" | "lion" | "zebra" | "penguin" | "flamingo" | "rabbit"; count: number };
+type Pen = { name: string; rect: Rect; ground: string; animal: AnimalKind; count: number };
 export const PENS: Pen[] = [
   { name: "기린", rect: [22, 34, -32, -18], ground: "#c9b27c", animal: "giraffe", count: 2 },
   { name: "코끼리", rect: [38, 52, -32, -18], ground: "#b59b74", animal: "elephant", count: 2 },
@@ -97,117 +98,6 @@ export function resolvePark(pos: THREE.Vector3) {
   pushOut(pos, WORLD_COLLIDERS);
   pos.x = THREE.MathUtils.clamp(pos.x, PARK.minX, PARK.maxX);
   pos.z = THREE.MathUtils.clamp(pos.z, PARK.minZ, PARK.maxZ);
-}
-
-// ---------- animals (built from rounded parts, gently wandering) ----------
-const SPHERE = new THREE.SphereGeometry(0.5, 20, 14);
-const LIMB = new THREE.CylinderGeometry(0.5, 0.42, 1, 10);
-/** Box-sized part drawn rounded: tall thin parts (legs, necks, trunks) as tapered cylinders, the rest as ellipsoids. */
-function Soft({ p, s, c }: { p: V3; s: V3; c: string }) {
-  const limb = s[1] > 1.8 * Math.max(s[0], s[2]);
-  const mat = useMemo(() => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8 }), [c]);
-  return <mesh position={p} scale={limb ? s : [s[0] * 1.08, s[1] * 1.08, s[2] * 1.05]} geometry={limb ? LIMB : SPHERE} material={mat} castShadow />;
-}
-function Animal({ kind }: { kind: Pen["animal"] }) {
-  switch (kind) {
-    case "giraffe":
-      return (
-        <>
-          <Soft p={[0, 1.6, 0]} s={[0.9, 0.8, 1.6]} c="#e9b44c" />
-          {[-0.3, 0.3].flatMap((x) => [-0.55, 0.55].map((z) => <Soft key={`${x}${z}`} p={[x, 0.6, z]} s={[0.15, 1.2, 0.15]} c="#d39b2d" />))}
-          <Soft p={[0, 2.9, 0.65]} s={[0.3, 2, 0.3]} c="#e9b44c" />
-          <Soft p={[0, 3.95, 0.85]} s={[0.35, 0.35, 0.6]} c="#e9b44c" />
-          <Soft p={[-0.2, 1.8, 0.3]} s={[0.25, 0.25, 0.02]} c="#8b5a2b" />
-          <Soft p={[0.25, 1.5, -0.4]} s={[0.3, 0.3, 0.02]} c="#8b5a2b" />
-        </>
-      );
-    case "elephant":
-      return (
-        <>
-          <Soft p={[0, 1.4, 0]} s={[1.6, 1.4, 2.4]} c="#8d99ae" />
-          {[-0.5, 0.5].flatMap((x) => [-0.8, 0.8].map((z) => <Soft key={`${x}${z}`} p={[x, 0.4, z]} s={[0.45, 0.8, 0.45]} c="#7d8597" />))}
-          <Soft p={[0, 1.7, 1.45]} s={[1, 1, 0.8]} c="#8d99ae" />
-          <Soft p={[0, 1.0, 1.95]} s={[0.3, 1.2, 0.3]} c="#7d8597" />
-          <Soft p={[-0.7, 1.8, 1.3]} s={[0.1, 0.9, 0.8]} c="#a3aab8" />
-          <Soft p={[0.7, 1.8, 1.3]} s={[0.1, 0.9, 0.8]} c="#a3aab8" />
-        </>
-      );
-    case "lion":
-      return (
-        <>
-          <Soft p={[0, 0.8, 0]} s={[0.8, 0.7, 1.6]} c="#d4a373" />
-          {[-0.25, 0.25].flatMap((x) => [-0.55, 0.55].map((z) => <Soft key={`${x}${z}`} p={[x, 0.25, z]} s={[0.18, 0.5, 0.18]} c="#c08552" />))}
-          <Soft p={[0, 1.15, 0.85]} s={[0.95, 0.95, 0.5]} c="#9c6644" />
-          <Soft p={[0, 1.1, 1.1]} s={[0.5, 0.5, 0.35]} c="#d4a373" />
-        </>
-      );
-    case "zebra":
-      return (
-        <>
-          <Soft p={[0, 1, 0]} s={[0.7, 0.7, 1.5]} c="#f8f9fa" />
-          {[-0.45, -0.15, 0.15, 0.45].map((z) => (
-            <Soft key={z} p={[0, 1, z]} s={[0.72, 0.72, 0.1]} c="#212529" />
-          ))}
-          {[-0.2, 0.2].flatMap((x) => [-0.5, 0.5].map((z) => <Soft key={`${x}${z}`} p={[x, 0.33, z]} s={[0.14, 0.66, 0.14]} c="#f8f9fa" />))}
-          <Soft p={[0, 1.5, 0.85]} s={[0.3, 0.6, 0.5]} c="#f8f9fa" />
-        </>
-      );
-    case "penguin":
-      return (
-        <>
-          <Soft p={[0, 0.35, 0]} s={[0.4, 0.7, 0.35]} c="#212529" />
-          <Soft p={[0, 0.33, 0.12]} s={[0.3, 0.55, 0.15]} c="#ffffff" />
-          <Soft p={[0, 0.5, 0.25]} s={[0.1, 0.06, 0.12]} c="#f4a261" />
-        </>
-      );
-    case "flamingo":
-      return (
-        <>
-          <Soft p={[0, 1.2, 0]} s={[0.35, 0.35, 0.6]} c="#ff8fab" />
-          <Soft p={[0, 0.55, 0]} s={[0.05, 1.1, 0.05]} c="#ff5d8f" />
-          <Soft p={[0, 1.6, 0.25]} s={[0.08, 0.6, 0.08]} c="#ff8fab" />
-          <Soft p={[0, 1.9, 0.35]} s={[0.15, 0.12, 0.25]} c="#ff8fab" />
-        </>
-      );
-    default:
-      return (
-        <>
-          <Soft p={[0, 0.2, 0]} s={[0.35, 0.3, 0.5]} c="#f1faee" />
-          <Soft p={[0, 0.4, 0.2]} s={[0.25, 0.25, 0.25]} c="#f1faee" />
-          <Soft p={[-0.06, 0.62, 0.2]} s={[0.06, 0.25, 0.06]} c="#ffc8dd" />
-          <Soft p={[0.06, 0.62, 0.2]} s={[0.06, 0.25, 0.06]} c="#ffc8dd" />
-        </>
-      );
-  }
-}
-
-function PenAnimals({ pen }: { pen: Pen }) {
-  const refs = useRef<(THREE.Group | null)[]>([]);
-  const [x0, x1, z0, z1] = pen.rect;
-  const cx = (x0 + x1) / 2;
-  const cz = (z0 + z1) / 2;
-  const rx = (x1 - x0) / 2 - 1.6;
-  const rz = (z1 - z0) / 2 - 1.6;
-  useFrame(({ clock }) => {
-    const t = clock.elapsedTime;
-    refs.current.forEach((g, i) => {
-      if (!g) return;
-      const speed = pen.animal === "penguin" || pen.animal === "rabbit" ? 0.35 : 0.12;
-      const a = t * speed + (i * Math.PI * 2) / pen.count;
-      const r = 0.45 + 0.4 * Math.sin(i * 1.7);
-      g.position.set(cx + Math.cos(a) * rx * r, pen.animal === "rabbit" || pen.animal === "penguin" ? Math.abs(Math.sin(t * 4 + i)) * 0.12 : 0, cz + Math.sin(a) * rz * r);
-      g.rotation.y = -a; // face along the path
-    });
-  });
-  return (
-    <>
-      {Array.from({ length: pen.count }, (_, i) => (
-        <group key={i} ref={(el) => (refs.current[i] = el)}>
-          <Animal kind={pen.animal} />
-        </group>
-      ))}
-    </>
-  );
 }
 
 // ---------- moving rides ----------
