@@ -11,6 +11,7 @@ import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.j
 import { FLOOR_BY_ID } from "../zones";
 import { GALLERIES, SOURCE, collectionUrl, type Exhibit } from "./exhibits";
 import { selfPos } from "../net";
+import { LOW_GFX, dprFor } from "../quality";
 
 const withMeshopt = (l: GLTFLoader) => void l.setMeshoptDecoder(MeshoptDecoder);
 export const MUSEUM_FLOOR = "M1";
@@ -119,7 +120,7 @@ function CloseUpModel({ id }: { id: string }) {
 function CloseUp({ id, big, onExpand }: { id: string; big?: boolean; onExpand?: () => void }) {
   return (
     <div className={big ? "museum-view big" : "museum-view"}>
-      <Canvas key={id} dpr={[1, 1.5]} camera={{ fov: 35 }} gl={{ antialias: true }}>
+      <Canvas key={id} dpr={dprFor([1, 1.5])} camera={{ fov: 35 }} gl={{ antialias: !LOW_GFX }}>
         <hemisphereLight args={["#ffffff", "#5b524a", 1.5]} />
         <directionalLight position={[2, 3, 2]} intensity={2.2} />
         <directionalLight position={[-2, 1, -1]} intensity={0.5} />

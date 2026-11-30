@@ -7,6 +7,11 @@ const require = createRequire(import.meta.url);
 export const { chromium, devices } = require("playwright");
 
 export const URL = process.env.MV_URL || "http://localhost:4100";
+/**
+ * The page to open: local test servers get `?lowgfx=1` (no shadows, 1x pixels: software rendering is the
+ * slow part of the browser tests). MV_LOWGFX=0 turns it off, e.g. to compare or to take nice pictures.
+ */
+export const PAGE = /localhost|127\.0\.0\.1/.test(URL) && process.env.MV_LOWGFX !== "0" ? `${URL}/?lowgfx=1` : URL;
 const results = [];
 
 /** Record a check; prints ✔ / ✘ and is summarized by `done()`. */
@@ -49,7 +54,7 @@ export async function join(browser, name, { device, viewport = { width: 1100, he
   page.errors = [];
   page.on("pageerror", (e) => page.errors.push(e.message));
   onPage?.(page);
-  await page.goto(URL, { timeout: 90000 });
+  await page.goto(PAGE, { timeout: 90000 });
   await page.fill("#nick", name);
   await page.click("button.primary");
   await page.waitForSelector(".minimap", { timeout: 60000 });
@@ -66,6 +71,16 @@ export const teleport = (p, x, z) =>
     window.__mvDebug.teleport(x, z);
   }, [x, z]);
 export const pos = (p) => p.evaluate(() => window.__mvDebug.pos());
+/**
+ * After a teleport: wait until the page really stands near (x, z) and has drawn a few more frames
+ * (instead of a fixed pause; a slow page simply takes longer). Falls back after `ms` without failing.
+ */
+export async function settle(p, x, z, { frames = 4, ms = 8000 } = {}) {
+  await p
+    .waitForFunction(([x, z]) => { const q = window.__mvDebug.pos(); return Math.hypot(q.x - x, q.z - z) < 1.5; }, [x, z], { timeout: ms })
+    .catch(() => {});
+  await p.evaluate((n) => new Promise((r) => { let k = 0; const f = () => (++k >= n ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); }), frames);
+}
 export const rides = (p) => p.evaluate(() => window.__mvDebug.rides());
 export const order = (p) => p.evaluate(() => window.__mvDebug.order());
 export const zoom = (p) => p.evaluate(() => window.__mvDebug.zoom());

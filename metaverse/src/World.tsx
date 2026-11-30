@@ -12,6 +12,7 @@ import { CAFE_SEAT_Y, guestArm } from "./Cafe";
 import { MUSEUM_FLOOR } from "./museum/Museum";
 import { portalAt, zoneAt, type ZoneId } from "./zones";
 import Human from "./Human";
+import { LOW_GFX, dprFor } from "./quality";
 import { Atmosphere, Sun } from "./Atmosphere";
 import { placeLabel } from "./labels";
 
@@ -613,7 +614,7 @@ export default function World({ selfId, selfStart, players }: Props) {
   }, []);
 
   return (
-    <Canvas shadows="soft" camera={{ fov: 50, position: [0, 9, 11], far: 2500 }} dpr={[1, 2]} className="canvas">
+    <Canvas shadows={LOW_GFX ? false : "soft"} gl={{ antialias: !LOW_GFX }} camera={{ fov: 50, position: [0, 9, 11], far: 2500 }} dpr={dprFor([1, 2])} className="canvas">
       <fog attach="fog" args={[bg, indoor ? 25 : 40, fogFar]} />
       <FogFollowsZoom near={indoor ? 25 : 40} far={fogFar} />
       <hemisphereLight args={[dark ? "#8090b0" : "#dfeeff", dark ? "#202820" : "#7d8f62", dark ? 0.5 : 0.2]} />

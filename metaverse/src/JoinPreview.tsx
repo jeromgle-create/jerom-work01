@@ -3,6 +3,7 @@ import { useRef } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import type * as THREE from "three";
 import Human from "./Human";
+import { dprFor } from "./quality";
 import { PARTS, SLOTS, seededOutfit } from "../shared/outfits.js";
 import type { Outfit } from "./types";
 
@@ -26,7 +27,7 @@ export default function JoinPreview({ outfit, color, name }: { outfit: Record<st
   }
   return (
     <div className="join-preview" aria-label="캐릭터 미리보기">
-      <Canvas dpr={[1, 1.5]} camera={{ position: [0, 1.2, 2.6], fov: 34 }} onCreated={({ camera }) => camera.lookAt(0, 0.92, 0)}>
+      <Canvas dpr={dprFor([1, 1.5])} camera={{ position: [0, 1.2, 2.6], fov: 34 }} onCreated={({ camera }) => camera.lookAt(0, 0.92, 0)}>
         <hemisphereLight args={["#ffffff", "#7a7066", 1.6]} />
         <directionalLight position={[2, 3, 3]} intensity={2.2} />
         <Turning outfit={o} color={color} />

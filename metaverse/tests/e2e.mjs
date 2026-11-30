@@ -4,10 +4,19 @@
 // Sections: sync, stairs, rides, click, pan, zoom, map, voice, cafe, viewpad, loops, joystick, museum, toon
 // Note: software rendering runs at a few fps, so walking is slow; timeouts are generous.
 import * as L from "../shared/layout.js";
-import { URL as SITE, check, done, join, launch, order, pan, place, pos, rides, round, selfId, teleport, touch, walkUntil, zoom } from "./lib.mjs";
+import { PAGE, check, settle, done, join, launch, order, pan, place, pos, rides, round, selfId, teleport, touch, walkUntil, zoom } from "./lib.mjs";
 
 const want = new Set(process.argv.slice(2));
-const on = (s) => want.size === 0 || want.has(s);
+// each section's run time is printed when the next one starts (and at the end): "⏱ name 12.3 s"
+let current = null;
+let started = Date.now();
+const lap = () => current && console.log(`⏱ ${current} ${((Date.now() - started) / 1000).toFixed(1)} s`);
+const on = (s) => {
+  const yes = want.size === 0 || want.has(s);
+  if (yes) (lap(), (current = s), (started = Date.now()));
+  return yes;
+};
+process.on("beforeExit", () => (lap(), (current = null)));
 const browser = await launch();
 const pages = [];
 const open = async (...a) => {
@@ -26,7 +35,8 @@ if (on("sync")) {
   const b = await open("나래");
   await teleport(a, -17, 18);
   await teleport(b, -14, 18);
-  await a.waitForTimeout(1500);
+  await settle(a, -17, 18);
+  await settle(b, -14, 18);
   await a.mouse.click(550, 250);
   const z0 = (await pos(a)).z;
   await a.keyboard.down("w");
@@ -108,7 +118,8 @@ if (on("rides")) {
   // (a slow page may first draw the HUD after departure: then it shows the ride under way)
   check([ra.hud, rb.hud].every((h) => h.includes("호수 순환열차") && /출발까지|타는 중/.test(h)), "HUD shows the ride (departure countdown or under way)", `${ra.hud} / ${rb.hud}`);
   await a.waitForFunction((s) => Date.now() > s + 4000, ra.start, { timeout: 30000 });
-  // (the loop train runs ~5 m/s, so a page a couple of seconds behind is ~10 m back: allow 14 m)
+  // (the loop train runs ~5 m/s, so a page a few seconds behind — more with parallel test groups — is
+  // 10-25 m back: allow 30 m; "same car" and the seat spacing are checked exactly from the layout)
   // Same car = side by side: both seats' poses at the same moment are next to each other. Each page
   // is checked against its own seat's pose at the time it was read (pages render at a few fps, so
   // reading two pages "at once" can be a second apart and put metres between moving riders; a page
@@ -124,7 +135,7 @@ if (on("rides")) {
   const ea = L.seatPose(ra.ride, ra.dir, u0, ra.seat);
   const eb = L.seatPose(rb.ride, rb.dir, u0, rb.seat);
   const gap = Math.hypot(ea.x - eb.x, ea.z - eb.z);
-  check(L.seatCar(ra.ride, ra.seat) === L.seatCar(rb.ride, rb.seat) && gap < 1.5 && da < 14 && db < 14, "riding side by side (same car)", `car ${L.seatCar(ra.ride, ra.seat)}/${L.seatCar(rb.ride, rb.seat)}, seats ${gap.toFixed(2)} m apart, off the path ${da.toFixed(1)}/${db.toFixed(1)} m`);
+  check(L.seatCar(ra.ride, ra.seat) === L.seatCar(rb.ride, rb.seat) && gap < 1.5 && da < 30 && db < 30, "riding side by side (same car)", `car ${L.seatCar(ra.ride, ra.seat)}/${L.seatCar(rb.ride, rb.seat)}, seats ${gap.toFixed(2)} m apart, off the path ${da.toFixed(1)}/${db.toFixed(1)} m`);
   for (const p of [a, b]) await p.waitForFunction(() => !window.__mvDebug.rides()[window.__mvVoice.selfId], null, { timeout: 90000 });
   const end = await pos(a);
   check(Math.hypot(end.x - (P + TS.land[0]), end.z - TS.land[1]) < 3, "both stepped off back at the stop", `${(end.x - P).toFixed(1)},${end.z.toFixed(1)}`);
@@ -135,7 +146,7 @@ if (on("click")) {
   console.log("\n# click / tap to move");
   const d = await open("클릭");
   await teleport(d, -17, 20);
-  await d.waitForTimeout(1500);
+  await settle(d, -17, 20);
   await d.mouse.click(820, 330);
   await d.waitForTimeout(300);
   const o = await order(d);
@@ -157,7 +168,7 @@ if (on("click")) {
   await closeAll();
   const m = await open("터치", { device: "iPhone 13" });
   await teleport(m, -17, 20);
-  await m.waitForTimeout(1500);
+  await settle(m, -17, 20);
   const t = await touch(m);
   await t.tap(280, 360);
   await m.waitForTimeout(300);
@@ -172,7 +183,7 @@ if (on("pan") || on("zoom")) {
   console.log("\n# pan and pinch zoom on a phone");
   const m = await open("드래그", { device: "iPhone 13" });
   await teleport(m, -17, 20);
-  await m.waitForTimeout(1500);
+  await settle(m, -17, 20);
   const t = await touch(m);
   const seq = (await order(m)).seq;
   await t.drag(195, 380, 195, 180); // above the thumb-joystick area (lower 40 %)
@@ -235,16 +246,18 @@ if (on("voice")) {
   const b = await open("듣기", { mic: true });
   await teleport(a, -20, 17);
   await teleport(b, -18, 17);
+  await settle(a, -20, 17);
+  await settle(b, -18, 17);
   await a.click(".voice-btn");
   await b.click(".voice-btn");
-  await b.waitForFunction(() => window.__mvVoice.debug().some((p) => p.state === "connected" && p.hasAudio), null, { timeout: 30000 });
+  // (WebRTC setup is slow when other test groups share the CPU)
+  await b.waitForFunction(() => window.__mvVoice.debug().some((p) => p.state === "connected" && p.hasAudio), null, { timeout: 90000 });
   const aId = await selfId(a);
   // Measure only once the listener sees the speaker at the new spot (slow pages lag behind).
-  const vol = async (x, z) => {
-    if (x !== undefined) {
-      await teleport(a, x, z);
-      await b.waitForFunction(([id, x, z]) => { const t = window.__mvDebug.remote(id); return t && Math.hypot(t.x - x, t.z - z) < 0.5; }, [aId, x, z], { timeout: 20000 }).catch(() => {});
-    }
+  // (and with the listener itself where it should be: parallel test groups slow every page down)
+  const vol = async (x = -20, z = 17) => {
+    if (x !== -20 || z !== 17) await teleport(a, x, z);
+    await b.waitForFunction(([id, x, z]) => { const t = window.__mvDebug.remote(id); const me = window.__mvDebug.pos(); return t && Math.hypot(t.x - x, t.z - z) < 0.5 && Math.hypot(me.x + 18, me.z - 17) < 0.5; }, [aId, x, z], { timeout: 45000 }).catch(() => {});
     await b.waitForTimeout(900);
     return (await b.evaluate(() => window.__mvVoice.debug()))[0].volume;
   };
@@ -318,7 +331,7 @@ if (on("loops")) {
     const i = L.PARK_RIDES.findIndex((r) => r.name === name);
     const [x0, x1, z0, z1] = L.PARK_RIDES[i].a.mat;
     await teleport(a, P + (x0 + x1) / 2, z1 + 1.2);
-    await a.waitForTimeout(3000);
+    await settle(a, P + (x0 + x1) / 2, z1 + 1.2);
     await a.keyboard.down("w");
     await a.waitForFunction(() => !!window.__mvDebug.rides()[window.__mvVoice.selfId], null, { timeout: 30000 }).catch(() => {});
     await a.keyboard.up("w");
@@ -338,7 +351,7 @@ if (on("joystick")) {
   console.log("\n# phone thumb joystick: appears where the thumb touches the lower screen, left or right");
   const m = await open("엄지", { device: "iPhone 13" });
   await teleport(m, -17, 20);
-  await m.waitForTimeout(2000);
+  await settle(m, -17, 20);
   const t = await touch(m);
   const vh = m.viewportSize().height;
   check(!!(await m.$(".joy-hint")) && !(await m.$(".joystick")), "before the first touch: a hint, no fixed joystick");
@@ -367,7 +380,7 @@ if (on("museum")) {
   const a = await open("관람객");
   const door = L.ZONE_DOORS.find((d) => d.floor === "M1");
   await teleport(a, (door.mat.minX + door.mat.maxX) / 2, door.mat.maxZ + 1.4);
-  await a.waitForTimeout(3000);
+  await settle(a, (door.mat.minX + door.mat.maxX) / 2, door.mat.maxZ + 1.4);
   await walkUntil(a, "w", (p) => p.x < 2300, 15000);
   await a.waitForTimeout(1500);
   check((await place(a)).includes("국립중앙박물관"), "stepping on the park's museum mat enters the museum", await place(a));
@@ -397,19 +410,19 @@ if (on("museum")) {
   check(models >= 9, "the galleries load the 3D scans", `${models} files`);
   const ex = L.PORTALS.find((p) => p.from === "M1" && p.kind === "exit");
   await teleport(a, (ex.minX + ex.maxX) / 2, ex.minZ - 1.2);
-  await a.waitForTimeout(2000);
+  await settle(a, (ex.minX + ex.maxX) / 2, ex.minZ - 1.2);
   await walkUntil(a, "s", (p) => p.x > 2300, 15000);
   await a.waitForTimeout(1500);
   check((await place(a)).includes("서울대공원"), "the exit leads back to the park", await place(a));
   // the second gate on the school field, and the hall's mat back to the field
   const sd = L.ZONE_DOORS.find((d) => d.floor === "M1" && d.from === "outdoor");
   await teleport(a, (sd.mat.minX + sd.mat.maxX) / 2, sd.mat.maxZ + 1.4);
-  await a.waitForTimeout(3000);
+  await settle(a, (sd.mat.minX + sd.mat.maxX) / 2, sd.mat.maxZ + 1.4);
   await walkUntil(a, "w", (p) => p.x > 2000, 15000);
   await a.waitForTimeout(1500);
   check((await place(a)).includes("국립중앙박물관"), "the museum gate on the school field enters the museum", await place(a));
   await teleport(a, (sd.back.minX + sd.back.maxX) / 2, sd.back.minZ - 1.2);
-  await a.waitForTimeout(2000);
+  await settle(a, (sd.back.minX + sd.back.maxX) / 2, sd.back.minZ - 1.2);
   await walkUntil(a, "s", (p) => p.x < 1000, 15000);
   await a.waitForTimeout(1500);
   const back = await pos(a);
@@ -426,7 +439,7 @@ if (on("toon")) {
   b.errors = [];
   b.on("pageerror", (err) => b.errors.push(err.message));
   pages.push(b);
-  await b.goto(SITE, { timeout: 90000 });
+  await b.goto(PAGE, { timeout: 90000 });
   await b.fill("#nick", "원피스");
   await b.click("[data-gender='f']");
   for (const [slot, part] of [["head", "Formal"], ["top", "Formal"], ["legs", "Formal"], ["feet", "Suit"]]) await b.click(`[data-slot='${slot}'][data-part='${part}']`);
@@ -481,7 +494,7 @@ if (on("viewpad")) {
   console.log("\n# view pad: turn, tilt, zoom, slide and reset the camera with the corner buttons");
   const a = await open("카메라");
   await teleport(a, -14, 18);
-  await a.waitForTimeout(3000);
+  await settle(a, -14, 18);
   const v = () => a.evaluate(() => window.__mvDebug.view());
   const hold = async (sel, ms) => {
     const b = await a.locator(`[data-vp="${sel}"]`).boundingBox();
