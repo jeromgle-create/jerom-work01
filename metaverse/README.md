@@ -126,10 +126,13 @@ npm run build && npm start   # http://localhost:3001
 ## 자동 테스트 (`tests/`)
 ```bash
 cd metaverse
-bash tests/run-all.sh              # 빌드 → 로컬 서버 → 시뮬레이션 + 서버 규칙 + 브라우저 테스트 전체 (약 10분)
+bash tests/run-all.sh              # 빌드 → 로컬 서버 → 시뮬레이션 + 서버 규칙 + 브라우저 테스트 전체 (약 11분, 예전 23분)
 bash tests/run-all.sh stairs rides # 시뮬레이션 + 서버 규칙 + 고른 브라우저 항목만
+bash tests/run-all.sh --changed    # 바뀐 파일에 해당하는 브라우저 항목만 (작업 중 빠른 확인)
 MV_URL=https://jerom-world.onrender.com node tests/live.mjs        # 배포된 사이트에서 (간단 확인)
 ```
+빠르게 돌리는 방법(자동): 브라우저 화면은 저화질(`?lowgfx=1`: 그림자 끄기, 1배 해상도, 테스트 빌드에서만)로 열고, 브라우저 항목을 3개 그룹으로 나눠 각자 테스트 서버(4100·4103·4104)에서 동시에 실행, 빌드 재료가 그대로면 빌드를 건너뜀, 순간이동 뒤 고정 대기 대신 "도착해서 몇 장 그려지면 진행"(`settle`). 각 항목 소요 시간은 `⏱ 항목 초`로 출력. `MV_JOBS=1`(차례로), `MV_LOWGFX=0`(고화질), `MV_REBUILD=1`(항상 빌드).
+
 테스트용 순간이동은 테스트 빌드(`VITE_MV_DEBUG=1`, `run-all.sh`가 자동 설정)에만 들어가고, 실제 사이트에는 없습니다.
 서버도 이동 속도를 검사합니다: 걷는 속도보다 빠른 이동은 출입문·계단을 통한 경우가 아니면 거부하고 원래 자리로 되돌립니다. 탈것을 타는 동안의 위치는 서버가 직접 계산합니다. 테스트 서버만 `MV_ALLOW_TELEPORT=1`로 이 검사를 끕니다.
 | 파일 | 내용 |

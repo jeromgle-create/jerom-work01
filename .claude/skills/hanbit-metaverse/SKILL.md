@@ -182,8 +182,9 @@ walks the whole routine and checks the reserved table). New menu items: `CAFE_ME
 ```bash
 cd metaverse
 npm run build                         # tsc + vite
-bash tests/run-all.sh                 # sim + bots + all e2e sections (≈10 min)
-bash tests/run-all.sh stairs rides    # sim + bots + chosen e2e sections
+bash tests/run-all.sh                 # sim + speed + bots + all e2e sections (≈11 min; was 23)
+bash tests/run-all.sh stairs rides    # sim + speed + bots + chosen e2e sections
+bash tests/run-all.sh --changed       # only the e2e sections tests/changed.mjs maps the diff to (while working)
 MV_URL=https://jerom-world.onrender.com node tests/live.mjs   # against production (no teleport there)
 ```
 
@@ -198,6 +199,13 @@ Testing gotchas learned the hard way:
   long presses. App code must use `e.timeStamp`, not `performance.now()`, for tap timing.
 - Two heavy pages in one browser slow each other; close contexts between sections.
 - Random-walk tests must start from standable points (`isFree`), not inside furniture.
+- Test speed (measured: 1364 s → about 640 s): pages open with `?lowgfx=1` (`src/quality.ts`: no shadows,
+  dpr 1, no antialias — test builds only; `tests/lib.mjs` `PAGE`), e2e sections run in `MV_JOBS` (3) groups
+  balanced by the `COST` table in run-all.sh, each against its own server (4100, 4103, 4104; 4102 is
+  speed.mjs), sim/speed/bots side by side, build skipped when `dist/.test-build` matches the input hash,
+  and `settle(page, x, z)` replaces fixed pauses after teleports. Parallel groups make pages slower:
+  thresholds on moving riders / WebRTC setup allow for it. Each section prints `⏱ name s`; update COST
+  when sections change a lot. Use `MV_JOBS=1 MV_LOWGFX=0` to reproduce the old serial, full-graphics run.
 - Never run `npm run build` while `run-all.sh` is running: the test server serves `dist/`, a plain
   build drops the teleport hook mid-run and the results are invalid. Rebuild with
   `VITE_MV_DEBUG=1` or wait.
