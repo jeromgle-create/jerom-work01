@@ -212,7 +212,7 @@ export default function SafetyPage() {
         </section>
 
         <section id="forms" aria-labelledby="forms-h" className="flex scroll-mt-4 flex-col gap-4">
-          <Heading id="forms" sub="가이드라인의 별지 서식 원본입니다. 학교명(○○학교)은 비어 있으니 인쇄 후 직접 적으세요. 소속 학교의 양식이 따로 있으면 그것을 우선 사용하세요.">필요한 서식</Heading>
+          <Heading id="forms" sub="가이드라인의 별지 서식 원본입니다. 누르면 PDF가 새 창에서 열리며, 그 화면에서 저장하거나 인쇄할 수 있습니다. 학교명(○○학교)은 비어 있으니 인쇄 후 직접 적으세요. 소속 학교의 양식이 따로 있으면 그것을 우선 사용하세요.">필요한 서식</Heading>
           <ul className={`${card} flex flex-col divide-y divide-slate-200 dark:divide-slate-800`}>
             {FORMS.map((f, i) => (
               <li key={f.no} className="flex items-center gap-3 p-4">
@@ -224,8 +224,9 @@ export default function SafetyPage() {
                 </span>
                 <a
                   href={`/forms/form-${i + 1}.pdf`}
-                  download={`${f.no} ${f.name}.pdf`}
-                  aria-label={`${f.no} ${f.name} PDF 내려받기`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`${f.no} ${f.name} PDF 열기 (새 창)`}
                   className={`flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-slate-300 px-3 text-sm font-semibold text-slate-800 transition-colors hover:border-sky-700 hover:bg-sky-50 dark:border-slate-700 dark:text-slate-200 dark:hover:border-sky-400 dark:hover:bg-slate-800 ${focus}`}
                 >
                   <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14" /></svg>
