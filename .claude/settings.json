@@ -2,10 +2,14 @@
   "extraKnownMarketplaces": {
     "jerom-skills": {
       "source": { "source": "github", "repo": "jeromgle-create/jerom-work01" }
+    },
+    "claude-plugins-official": {
+      "source": { "source": "github", "repo": "anthropics/claude-plugins-official" }
     }
   },
   "enabledPlugins": {
     "browser-metaverse@jerom-skills": true,
-    "metaverse-cafe@jerom-skills": true
+    "metaverse-cafe@jerom-skills": true,
+    "mattpocock-skills@claude-plugins-official": true
   }
 }
