@@ -1,15 +1,28 @@
 {
   "extraKnownMarketplaces": {
     "jerom-skills": {
-      "source": { "source": "github", "repo": "jeromgle-create/jerom-work01" }
+      "source": {
+        "source": "github",
+        "repo": "jeromgle-create/jerom-work01"
+      }
     },
     "claude-plugins-official": {
-      "source": { "source": "github", "repo": "anthropics/claude-plugins-official" }
+      "source": {
+        "source": "github",
+        "repo": "anthropics/claude-plugins-official"
+      }
+    },
+    "ponytail": {
+      "source": {
+        "source": "github",
+        "repo": "DietrichGebert/ponytail"
+      }
     }
   },
   "enabledPlugins": {
     "browser-metaverse@jerom-skills": true,
     "metaverse-cafe@jerom-skills": true,
-    "mattpocock-skills@claude-plugins-official": true
+    "mattpocock-skills@claude-plugins-official": true,
+    "ponytail@ponytail": true
   }
 }
