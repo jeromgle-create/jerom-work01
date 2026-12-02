@@ -212,14 +212,25 @@ export default function SafetyPage() {
         </section>
 
         <section id="forms" aria-labelledby="forms-h" className="flex scroll-mt-4 flex-col gap-4">
-          <Heading id="forms" sub="서식 양식은 학교마다 다르므로 소속 학교의 양식을 사용하세요.">필요한 서식</Heading>
+          <Heading id="forms" sub="가이드라인의 별지 서식 원본입니다. 학교명(○○학교)은 비어 있으니 인쇄 후 직접 적으세요. 소속 학교의 양식이 따로 있으면 그것을 우선 사용하세요.">필요한 서식</Heading>
           <ul className={`${card} flex flex-col divide-y divide-slate-200 dark:divide-slate-800`}>
-            {FORMS.map((f) => (
-              <li key={f.no} className="flex flex-col gap-0.5 p-4">
-                <span className="font-semibold text-slate-900 dark:text-slate-50">
-                  {f.name} <span className="text-sm font-normal text-slate-500 dark:text-slate-400">{f.no}</span>
+            {FORMS.map((f, i) => (
+              <li key={f.no} className="flex items-center gap-3 p-4">
+                <span className="flex flex-1 flex-col gap-0.5">
+                  <span className="font-semibold text-slate-900 dark:text-slate-50">
+                    {f.name} <span className="whitespace-nowrap text-sm font-normal text-slate-500 dark:text-slate-400">{f.no}</span>
+                  </span>
+                  <span className="text-[15px] text-slate-600 dark:text-slate-400">{f.when}</span>
                 </span>
-                <span className="text-[15px] text-slate-600 dark:text-slate-400">{f.when}</span>
+                <a
+                  href={`/forms/form-${i + 1}.pdf`}
+                  download={`${f.no} ${f.name}.pdf`}
+                  aria-label={`${f.no} ${f.name} PDF 내려받기`}
+                  className={`flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-slate-300 px-3 text-sm font-semibold text-slate-800 transition-colors hover:border-sky-700 hover:bg-sky-50 dark:border-slate-700 dark:text-slate-200 dark:hover:border-sky-400 dark:hover:bg-slate-800 ${focus}`}
+                >
+                  <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14" /></svg>
+                  PDF
+                </a>
               </li>
             ))}
           </ul>
