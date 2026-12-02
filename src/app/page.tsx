@@ -19,6 +19,13 @@ const projects = [
     href: "/bowling",
     external: false,
   },
+  {
+    name: "학교 안전관리 안내",
+    description: "교직원용 외부인 출입 관리와 무단 침입·흉기 난동 대응 안내. 역할별 할 일과 출입 판단 도우미.",
+    href: "/safety",
+    external: false,
+    cta: "안내 보기 →",
+  },
 ];
 
 const contacts = [
@@ -57,7 +64,7 @@ export default function Home() {
                   {project.description}
                 </span>
                 <span className="mt-2 text-sm font-medium text-zinc-950 group-hover:underline dark:text-zinc-50">
-                  플레이하기 →
+                  {"cta" in project ? project.cta : "플레이하기 →"}
                 </span>
               </Link>
             ))}
