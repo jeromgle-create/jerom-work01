@@ -29,6 +29,12 @@
         "source": "github",
         "repo": "coreyhaines31/marketingskills"
       }
+    },
+    "hyperframes": {
+      "source": {
+        "source": "github",
+        "repo": "heygen-com/hyperframes"
+      }
     }
   },
   "enabledPlugins": {
@@ -37,6 +43,7 @@
     "mattpocock-skills@claude-plugins-official": true,
     "ponytail@ponytail": true,
     "ui-ux-pro-max@ui-ux-pro-max-skill": true,
-    "marketing-skills@marketingskills": true
+    "marketing-skills@marketingskills": true,
+    "hyperframes@hyperframes": true
   }
 }
